@@ -34,25 +34,29 @@ export function afficherTelephone(tel: string | null): string | null {
   return m ? `+243 ${m[1]} ${m[2]} ${m[3]}` : tel;
 }
 
-// ---- Couleurs et dimensions de la fiche officielle (A4 : 595 x 842 points)
+// ---- Couleurs, polices et dimensions de la fiche officielle (A4 : 595 x 842 points)
 const VERT = '#0B7A3B';
 const VERT_CLAIR = '#E6F2EA';
 const BLEU = '#1F4EB4';
 const JAUNE = '#FFF1B8';
 const NOIR = '#000000';
+const SERIF = 'Times-Roman'; // la fiche papier est en police à empattements
+const SERIF_GRAS = 'Times-Bold';
 const LARGEUR_PAGE = 595.28;
 const MARGE = 40;
 const LARGEUR = LARGEUR_PAGE - 2 * MARGE;
 const MI = LARGEUR / 2;
-const H_BARRE = 17;
-const H_LIGNE = 23;
+const H_BARRE = 21; // barres vertes des sections
+const H_LIGNE = 20.5; // lignes du tableau
+const H_LIGNE_INSCRIPTION = 23; // section 3 : lignes un peu plus hautes
+const DATE_VIDE = '....../....../........';
 
 /** Fabrique le PDF en mémoire et le renvoie sous forme de Buffer (rien n'est écrit sur le disque). */
 export function genererPdf(donnees: DonneesFiche): Promise<Buffer> {
   return new Promise<Buffer>((resolve, reject) => {
     const doc = new PDFDocument({
       size: 'A4',
-      margins: { top: 28, bottom: 28, left: MARGE, right: MARGE },
+      margins: { top: 24, bottom: 24, left: MARGE, right: MARGE },
       info: { Title: "Fiche d'inscription", Author: donnees.institut.sigle ?? donnees.institut.nom },
     });
     const morceaux: Buffer[] = [];
@@ -71,8 +75,8 @@ export function genererPdf(donnees: DonneesFiche): Promise<Buffer> {
 // ------------------------------------------------------------------ éléments de dessin
 function barre(doc: Doc, y: number, titre: string): number {
   doc.rect(MARGE, y, LARGEUR, H_BARRE).fill(VERT);
-  doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(9)
-    .text(titre, MARGE, y + 4.5, { width: LARGEUR, align: 'center', lineBreak: false });
+  doc.fillColor('#FFFFFF').font(SERIF_GRAS).fontSize(9.5)
+    .text(titre, MARGE, y + (H_BARRE - 9.5) / 2 + 0.5, { width: LARGEUR, align: 'center', lineBreak: false });
   return y + H_BARRE;
 }
 
@@ -92,30 +96,37 @@ function caseACocher(doc: Doc, x: number, y: number, cochee: boolean): void {
   }
 }
 
-/** Cellule « Libellé : valeur » ; sans valeur, des pointillés comme sur la fiche papier. */
-function ligneTexte(doc: Doc, x: number, y: number, w: number, libelle: string, valeur: string | null): void {
+/** Cellule « Libellé : valeur » ; sans valeur : des pointillés (ou le modèle voulu, comme ....../....../........). */
+function ligneTexte(
+  doc: Doc, x: number, y: number, w: number, libelle: string, valeur: string | null, modele?: string,
+): void {
+  const taille = 8.5;
   cadre(doc, x, y, w, H_LIGNE);
-  const yTexte = y + (H_LIGNE - 8.5) / 2;
-  doc.fillColor(NOIR).font('Helvetica').fontSize(8.5);
+  const yTexte = y + (H_LIGNE - taille) / 2 + 0.5;
+  doc.fillColor(NOIR).font(SERIF).fontSize(taille);
   const prefixe = `${libelle} : `;
   doc.text(prefixe, x + 5, yTexte, { lineBreak: false });
   const largeurPrefixe = doc.widthOfString(prefixe);
   const reste = w - 10 - largeurPrefixe;
   if (valeur) {
-    doc.font('Helvetica-Bold').text(valeur, x + 5 + largeurPrefixe, yTexte, { width: reste, height: 10, ellipsis: true });
+    doc.font(SERIF_GRAS).text(valeur, x + 5 + largeurPrefixe, yTexte, { width: reste, height: taille + 2, ellipsis: true });
+  } else if (modele) {
+    doc.text(modele, x + 5 + largeurPrefixe, yTexte, { lineBreak: false });
   } else {
-    const nombrePoints = Math.max(3, Math.floor(reste / doc.widthOfString('.')));
+    // Comme sur la fiche papier, les points s'arrêtent avant le bord de la cellule.
+    const nombrePoints = Math.max(3, Math.floor((reste * 0.82) / doc.widthOfString('.')));
     doc.text('.'.repeat(nombrePoints), x + 5 + largeurPrefixe, yTexte, { lineBreak: false });
   }
 }
 
 /** Cellule avec cases à cocher : « Sexe : [ ] M  [ ] F ». */
 function ligneOptions(
-  doc: Doc, x: number, y: number, w: number, libelle: string | null, options: Array<{ texte: string; cochee: boolean }>,
+  doc: Doc, x: number, y: number, w: number, libelle: string | null,
+  options: Array<{ texte: string; cochee: boolean }>, h = H_LIGNE, taille = 8.5,
 ): void {
-  cadre(doc, x, y, w, H_LIGNE);
-  const yTexte = y + (H_LIGNE - 8.5) / 2;
-  doc.fillColor(NOIR).font('Helvetica').fontSize(8.5);
+  cadre(doc, x, y, w, h);
+  const yTexte = y + (h - taille) / 2 + 0.5;
+  doc.fillColor(NOIR).font(SERIF).fontSize(taille);
   let curseur = x + 6;
   if (libelle) {
     const prefixe = `${libelle} : `;
@@ -123,16 +134,16 @@ function ligneOptions(
     curseur = x + 5 + doc.widthOfString(prefixe) + 2;
   }
   for (const option of options) {
-    caseACocher(doc, curseur, y + (H_LIGNE - 8) / 2, option.cochee);
-    doc.fillColor(NOIR).font('Helvetica').fontSize(8.5).text(option.texte, curseur + 11, yTexte, { lineBreak: false });
-    curseur += 11 + doc.widthOfString(option.texte) + 9;
+    caseACocher(doc, curseur, y + (h - 8) / 2, option.cochee);
+    doc.fillColor(NOIR).font(SERIF).fontSize(taille).text(option.texte, curseur + 11, yTexte, { lineBreak: false });
+    curseur += 11 + doc.widthOfString(option.texte) + 10;
   }
 }
 
-function celluleTitre(doc: Doc, x: number, y: number, w: number, h: number, texte: string, centre: boolean): void {
+function celluleTitre(doc: Doc, x: number, y: number, w: number, h: number, texte: string, centre: boolean, taille = 9.5): void {
   cadre(doc, x, y, w, h, VERT_CLAIR);
-  doc.fillColor(NOIR).font('Helvetica-Bold').fontSize(8.5)
-    .text(texte, x + 5, y + (h - 8.5) / 2, { width: w - 10, align: centre ? 'center' : 'left', lineBreak: false });
+  doc.fillColor(NOIR).font(SERIF_GRAS).fontSize(taille)
+    .text(texte, x + 5, y + (h - taille) / 2 + 0.5, { width: w - 10, align: centre ? 'center' : 'left', lineBreak: false });
 }
 
 // ------------------------------------------------------------------ la fiche
@@ -140,34 +151,35 @@ function dessiner(doc: Doc, d: DonneesFiche): void {
   const c = d.candidat;
   const G = MARGE;
   const D = MARGE + MI;
-  let y = 28;
+  let y = d.logo ? 24 : 34;
 
-  // ---- En-tête : logo, nom de l'établissement, sigle, titre, bandeau de la filière
+  // ---- En-tête : logo, nom de l'établissement (sur 2 lignes), sigle, titre, bandeau de la filière
   if (d.logo) {
     try {
-      doc.image(d.logo, (LARGEUR_PAGE - 60) / 2, y, { fit: [60, 60], align: 'center', valign: 'center' });
-      y += 64;
+      doc.image(d.logo, (LARGEUR_PAGE - 68) / 2, y, { fit: [68, 68], align: 'center', valign: 'center' });
+      y += 74;
     } catch {
       /* logo illisible : on continue sans */
     }
   }
-  doc.fillColor(VERT).font('Helvetica-Bold').fontSize(10.5)
-    .text(d.institut.nom.toUpperCase(), MARGE, y, { width: LARGEUR, align: 'center' });
-  y = doc.y + 3;
+  const largeurNom = 330; // assez étroit pour que le nom passe naturellement sur deux lignes
+  doc.fillColor(VERT).font(SERIF_GRAS).fontSize(11.5)
+    .text(d.institut.nom.toUpperCase(), (LARGEUR_PAGE - largeurNom) / 2, y, { width: largeurNom, align: 'center' });
+  y = doc.y + 5;
   if (d.institut.sigle) {
-    doc.fillColor(BLEU).fontSize(19).text(d.institut.sigle, MARGE, y, { width: LARGEUR, align: 'center' });
-    y = doc.y + 2;
+    doc.fillColor(BLEU).font(SERIF_GRAS).fontSize(21).text(d.institut.sigle, MARGE, y, { width: LARGEUR, align: 'center' });
+    y = doc.y + 3;
   }
-  doc.fillColor(VERT).fontSize(9.5)
-    .text(`FICHE D'INSCRIPTION - ANNÉE ACADÉMIQUE ${d.anneeLibelle}`, MARGE, y, { width: LARGEUR, align: 'center' });
-  y = doc.y + 6;
+  doc.fillColor(VERT).font(SERIF_GRAS).fontSize(10)
+    .text(`FICHE D’INSCRIPTION — ANNÉE ACADÉMIQUE ${d.anneeLibelle.replace('-', '–')}`, MARGE, y, { width: LARGEUR, align: 'center' });
+  y = doc.y + 7;
 
-  doc.rect(MARGE, y, LARGEUR, 20).fill(JAUNE);
-  doc.fillColor(BLEU).font('Helvetica-Bold').fontSize(9).text(
+  doc.rect(MARGE, y, LARGEUR, 21).fill(JAUNE);
+  doc.fillColor(BLEU).font(SERIF_GRAS).fontSize(9.5).text(
     `FILIÈRE CONCERNÉE PAR LES INSCRIPTIONS : ${d.filiereLibelle ? d.filiereLibelle.toUpperCase() : '..............................'}`,
     MARGE, y + 6, { width: LARGEUR, align: 'center', lineBreak: false },
   );
-  y += 26;
+  y += 27;
 
   // ---- 1. Identification du candidat
   y = barre(doc, y, '1. IDENTIFICATION DU CANDIDAT');
@@ -177,7 +189,7 @@ function dessiner(doc: Doc, d: DonneesFiche): void {
   ligneTexte(doc, G, y, MI, 'Prénom(s)', c?.prenom ?? null);
   ligneOptions(doc, D, y, MI, 'Sexe', [{ texte: 'M', cochee: c?.sexe === 'M' }, { texte: 'F', cochee: c?.sexe === 'F' }]);
   y += H_LIGNE;
-  ligneTexte(doc, G, y, MI, 'Date de naissance', c?.dateNaissance ?? null);
+  ligneTexte(doc, G, y, MI, 'Date de naissance', c?.dateNaissance ?? null, DATE_VIDE);
   ligneTexte(doc, D, y, MI, 'Lieu de naissance', c?.lieuNaissance ?? null);
   y += H_LIGNE;
   ligneTexte(doc, G, y, MI, 'Nationalité', c?.nationalite ?? null);
@@ -191,34 +203,34 @@ function dessiner(doc: Doc, d: DonneesFiche): void {
   ligneTexte(doc, D, y, MI, 'E-mail', c?.email ?? null);
   y += H_LIGNE;
   ligneTexte(doc, G, y, MI, 'Adresse / Commune', c?.adresse ?? null);
-  ligneTexte(doc, D, y, MI, "Contact d'urgence", c?.contactUrgence ?? null);
+  ligneTexte(doc, D, y, MI, "Contact d’urgence", c?.contactUrgence ?? null);
   y += H_LIGNE;
 
   // ---- 2. Parcours scolaire et académique
   y = barre(doc, y, '2. PARCOURS SCOLAIRE ET ACADÉMIQUE');
   ligneTexte(doc, G, y, MI, 'Dernier diplôme obtenu', c?.dernierDiplome ?? null);
-  ligneTexte(doc, D, y, MI, "Année d'obtention", c?.anneeObtention ?? null);
+  ligneTexte(doc, D, y, MI, "Année d’obtention", c?.anneeObtention ?? null);
   y += H_LIGNE;
   ligneTexte(doc, G, y, MI, 'Établissement', c?.etablissementOrigine ?? null);
   ligneTexte(doc, D, y, MI, 'Ville / Pays', c?.villePaysOrigine ?? null);
   y += H_LIGNE;
 
-  // ---- 3. Inscription
+  // ---- 3. Inscription (lignes plus hautes et texte plus grand, comme sur la fiche papier)
   y = barre(doc, y, '3. INSCRIPTION');
-  celluleTitre(doc, G, y, MI, H_LIGNE, 'Filière', false);
-  cadre(doc, D, y, MI, H_LIGNE);
-  caseACocher(doc, D + 6, y + (H_LIGNE - 8) / 2, d.filiereLibelle !== null);
-  doc.fillColor(NOIR).font('Helvetica').fontSize(8.5).text(
+  celluleTitre(doc, G, y, MI, H_LIGNE_INSCRIPTION, 'Filière', false);
+  cadre(doc, D, y, MI, H_LIGNE_INSCRIPTION);
+  caseACocher(doc, D + 6, y + (H_LIGNE_INSCRIPTION - 8) / 2, d.filiereLibelle !== null);
+  doc.fillColor(NOIR).font(SERIF).fontSize(9.5).text(
     d.filiereLibelle ? d.filiereLibelle.toUpperCase() : '.'.repeat(40),
-    D + 20, y + (H_LIGNE - 8.5) / 2, { width: MI - 26, height: 10, ellipsis: true },
+    D + 20, y + (H_LIGNE_INSCRIPTION - 9.5) / 2 + 0.5, { width: MI - 26, height: 11, ellipsis: true },
   );
-  y += H_LIGNE;
-  celluleTitre(doc, G, y, MI, H_LIGNE, 'Type de demande', false);
+  y += H_LIGNE_INSCRIPTION;
+  celluleTitre(doc, G, y, MI, H_LIGNE_INSCRIPTION, 'Type de demande', false);
   ligneOptions(doc, D, y, MI, null, [
     { texte: 'Première inscription', cochee: d.typeDemande === 'INSCRIPTION' },
     { texte: 'Réinscription', cochee: d.typeDemande === 'REINSCRIPTION' },
-  ]);
-  y += H_LIGNE;
+  ], H_LIGNE_INSCRIPTION, 9.5);
+  y += H_LIGNE_INSCRIPTION;
   // Ajout du logiciel (absent de la fiche papier) : classe visée et matricule
   const optionsClasses = d.classeCode
     ? [{ texte: d.classeCode, cochee: true }]
@@ -228,50 +240,55 @@ function dessiner(doc: Doc, d: DonneesFiche): void {
   y += H_LIGNE;
 
   // ---- 4. Pièces à fournir
-  y = barre(doc, y, '4. PIÈCES À FOURNIR') + 5;
-  const sigle = d.institut.sigle ? `l'${d.institut.sigle}` : "l'établissement";
+  y = barre(doc, y, '4. PIÈCES À FOURNIR') + 6;
+  const sigle = d.institut.sigle ? `l’${d.institut.sigle}` : 'l’établissement';
   const pieces = [
-    { code: 'DIPLOME', texte: "Copie du diplôme ou de l'attestation de réussite" },
-    { code: 'IDENTITE', texte: "Copie d'une pièce d'identité" },
-    { code: 'PHOTOS', texte: "Photos d'identité récentes" },
-    { code: 'AUTRES', texte: `Autres pièces demandées par l'administration de ${sigle}` },
+    { code: 'DIPLOME', texte: 'Copie du diplôme ou de l’attestation de réussite' },
+    { code: 'IDENTITE', texte: 'Copie d’une pièce d’identité' },
+    { code: 'PHOTOS', texte: 'Photos d’identité récentes' },
+    { code: 'AUTRES', texte: `Autres pièces demandées par l’administration de ${sigle}` },
   ];
   for (const piece of pieces) {
     caseACocher(doc, MARGE + 6, y, d.piecesFournies.includes(piece.code));
-    doc.fillColor(NOIR).font('Helvetica').fontSize(9).text(piece.texte, MARGE + 20, y - 0.5, { lineBreak: false });
-    y += 14;
+    doc.fillColor(NOIR).font(SERIF).fontSize(9.5).text(piece.texte, MARGE + 20, y - 0.5, { lineBreak: false });
+    y += 14.5;
   }
   y += 3;
 
   // ---- 5. Engagement du candidat
   y = barre(doc, y, '5. ENGAGEMENT DU CANDIDAT') + 4;
-  doc.fillColor(NOIR).font('Helvetica').fontSize(8.5).text(
-    `Je soussigné(e), certifie exactes les informations fournies dans la présente fiche et m'engage à respecter le règlement intérieur ainsi que les dispositions administratives et pédagogiques de ${sigle}.`,
+  doc.fillColor(NOIR).font(SERIF).fontSize(9).text(
+    `Je soussigné(e), certifie exactes les informations fournies dans la présente fiche et m’engage à respecter le règlement intérieur ainsi que les dispositions administratives et pédagogiques de ${sigle}.`,
     MARGE, y, { width: LARGEUR },
   );
   y = doc.y + 4;
   ligneTexte(doc, G, y, MI, 'Fait à', d.faitA);
-  ligneTexte(doc, D, y, MI, 'Date', d.dateFiche);
+  ligneTexte(doc, D, y, MI, 'Date', d.dateFiche, DATE_VIDE);
   y += H_LIGNE;
-  celluleTitre(doc, G, y, MI, 17, 'Signature du candidat', true);
-  celluleTitre(doc, D, y, MI, 17, "Visa / Signature de l'administration", true);
-  y += 17;
-  cadre(doc, G, y, MI, 38);
-  cadre(doc, D, y, MI, 38);
+  celluleTitre(doc, G, y, MI, 20, 'Signature du candidat', true);
+  celluleTitre(doc, D, y, MI, 20, 'Visa / Signature de l’administration', true);
+  y += 20;
+  // Cadres de signature avec leur ligne de points en bas à gauche, comme sur la fiche papier
+  for (const x of [G, D]) {
+    cadre(doc, x, y, MI, 38);
+    doc.fillColor(NOIR).font(SERIF).fontSize(8.5);
+    const points = '.'.repeat(Math.floor((MI * 0.62) / doc.widthOfString('.')));
+    doc.text(points, x + 8, y + 26, { lineBreak: false });
+  }
   y += 38;
 
   // ---- Pied de page : lieu d'inscription et contacts
-  y += 10;
-  doc.lineWidth(1.2).strokeColor('#4A78C8').moveTo(MARGE + 8, y).lineTo(LARGEUR_PAGE - MARGE - 8, y).stroke();
+  y += 13;
+  doc.lineWidth(1.6).strokeColor('#3F6FC0').moveTo(MARGE + 12, y).lineTo(LARGEUR_PAGE - MARGE - 12, y).stroke();
   y += 5;
   if (d.institut.adresse) {
-    doc.fillColor('#222222').font('Helvetica').fontSize(7.5)
-      .text(`Lieu d'inscription : ${d.institut.adresse}.`, MARGE, y, { width: LARGEUR, align: 'center' });
-    y = doc.y + 1;
+    doc.fillColor('#222222').font(SERIF).fontSize(7.5)
+      .text(`Lieu d’inscription : ${d.institut.adresse}.`, MARGE, y, { width: LARGEUR, align: 'center' });
+    y = doc.y + 2;
   }
   const contacts = [afficherTelephone(d.institut.telephone), afficherTelephone(d.institut.telephone2)].filter(Boolean).join(' / ');
   if (contacts) {
-    doc.fillColor(VERT).font('Helvetica-Bold').fontSize(8)
+    doc.fillColor(VERT).font(SERIF_GRAS).fontSize(8)
       .text(`Contacts : ${contacts}`, MARGE, y, { width: LARGEUR, align: 'center' });
   }
 }
