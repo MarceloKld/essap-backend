@@ -156,8 +156,8 @@ function dessiner(doc: Doc, d: DonneesFiche): void {
   // ---- En-tête : logo, nom de l'établissement (sur 2 lignes), sigle, titre, bandeau de la filière
   if (d.logo) {
     try {
-      doc.image(d.logo, (LARGEUR_PAGE - 68) / 2, y, { fit: [68, 68], align: 'center', valign: 'center' });
-      y += 74;
+      doc.image(d.logo, (LARGEUR_PAGE - 120) / 2, y, { fit: [120, 92], align: 'center', valign: 'center' });
+      y += 98;
     } catch {
       /* logo illisible : on continue sans */
     }
