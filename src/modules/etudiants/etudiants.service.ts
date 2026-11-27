@@ -9,7 +9,7 @@ import type { ChangerStatutDto } from './dto/changer-statut.dto.js';
 import type { ListerEtudiantsDto } from './dto/lister-etudiants.dto.js';
 import type { ModifierEtudiantDto } from './dto/modifier-etudiant.dto.js';
 import {
-  CHAMPS_ETUDIANT, presenterEtudiant, telephoneOuErreur, verifierAnneeObtention, verifierNaissance,
+  CHAMPS_ETUDIANT, instantaneAudit, presenterEtudiant, telephoneOuErreur, verifierAnneeObtention, verifierNaissance,
 } from './etudiants.commun.js';
 
 /** Toute requête est filtrée par institutId : un étudiant d'un autre institut n'existe tout simplement pas. */
@@ -169,7 +169,7 @@ export class EtudiantsService {
     const apres = await this.prisma.etudiant.update({ where: { id }, data, select: CHAMPS_ETUDIANT });
     await this.audit.enregistrer({
       action: 'ETUDIANT_MODIFIE', utilisateurId: acteur.sub, institutId, entite: 'etudiants', entiteId: id,
-      avant: presenterEtudiant(avant), apres: presenterEtudiant(apres), ...ctx,
+      avant: instantaneAudit(avant), apres: instantaneAudit(apres), ...ctx,
     });
     return presenterEtudiant(apres);
   }

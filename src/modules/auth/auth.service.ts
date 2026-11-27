@@ -422,6 +422,8 @@ export class AuthService {
     id: string;
     institutId: number;
     matricule: string | null;
+    photoCle: string | null;
+    profilVerifieLe: Date | null;
     nom: string;
     postnom: string | null;
     prenom: string | null;
@@ -433,6 +435,7 @@ export class AuthService {
       nomComplet: [e.nom, e.postnom, e.prenom].filter(Boolean).join(' '),
       institutId: e.institutId,
       matricule: e.matricule ?? undefined,
+      onboarding: { photoManquante: e.photoCle === null, profilAVerifier: e.profilVerifieLe === null },
     };
   }
 }

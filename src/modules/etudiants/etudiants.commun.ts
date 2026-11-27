@@ -3,6 +3,7 @@ import type { Prisma } from '../../generated/prisma/client.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import { lireDateIso, versTexteDate } from '../../common/utils/dates.js';
 import { normaliserTelephone } from '../../common/utils/identifiants.js';
+import { urlPhotoSignee } from '../medias/urls-medias.js';
 
 // Champs d'un étudiant renvoyés par l'API : on choisit explicitement, jamais « tout ».
 export const CHAMPS_ETUDIANT = {
@@ -11,14 +12,33 @@ export const CHAMPS_ETUDIANT = {
   telephone: true, email: true, adresse: true, contactUrgenceNom: true, contactUrgenceTelephone: true,
   dernierDiplome: true, anneeObtention: true, etablissementOrigine: true, villePaysOrigine: true,
   statut: true, estImporte: true, creeLe: true,
+  photoCle: true, profilVerifieLe: true, profilRemarque: true,
 } satisfies Prisma.EtudiantSelect;
 export type EtudiantLu = Prisma.EtudiantGetPayload<{ select: typeof CHAMPS_ETUDIANT }>;
 
 export const nomComplet = (p: { nom: string; postnom: string | null; prenom: string | null }): string =>
   [p.nom, p.postnom, p.prenom].filter(Boolean).join(' ');
 
+/**
+ * Ce que l'API renvoie : la clé interne de la photo (photoCle) n'est JAMAIS exposée.
+ * À la place : aPhoto, et deux adresses signées (une grande, une miniature pour les listes).
+ */
 export function presenterEtudiant(e: EtudiantLu) {
-  return { ...e, dateNaissance: versTexteDate(e.dateNaissance), nomComplet: nomComplet(e) };
+  const { photoCle, ...reste } = e;
+  return {
+    ...reste,
+    dateNaissance: versTexteDate(e.dateNaissance),
+    nomComplet: nomComplet(e),
+    aPhoto: photoCle !== null,
+    photoUrl: urlPhotoSignee(photoCle, 'normale'),
+    photoMiniatureUrl: urlPhotoSignee(photoCle, 'miniature'),
+  };
+}
+
+/** Version pour le journal d'audit : surtout PAS d'adresses signées dans la base. */
+export function instantaneAudit(e: EtudiantLu) {
+  const { photoCle, ...reste } = e;
+  return { ...reste, dateNaissance: versTexteDate(e.dateNaissance), aPhoto: photoCle !== null };
 }
 
 /** Année visée : celle demandée, sinon l'année ACTIVE. Elle doit appartenir à l'institut et ne pas être clôturée. */

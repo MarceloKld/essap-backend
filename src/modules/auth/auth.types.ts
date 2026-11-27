@@ -13,6 +13,7 @@ export interface ProfilConnecte {
   institutId: number | null;
   nomUtilisateur?: string;
   matricule?: string;
+  onboarding?: { photoManquante: boolean; profilAVerifier: boolean };
   email?: string | null;
   telephone?: string | null;
 }

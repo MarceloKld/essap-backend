@@ -14,6 +14,7 @@ import { InstitutsModule } from './modules/instituts/instituts.module.js';
 import { SanteModule } from './modules/sante/sante.module.js';
 import { ScolariteModule } from './modules/scolarite/scolarite.module.js';
 import { StructureModule } from './modules/structure/structure.module.js';
+import { EspaceEtudiantModule } from './modules/espace-etudiant/espace-etudiant.module.js';
 import { UtilisateursModule } from './modules/utilisateurs/utilisateurs.module.js';
 
 @Module({
@@ -40,6 +41,7 @@ import { UtilisateursModule } from './modules/utilisateurs/utilisateurs.module.j
     UtilisateursModule,
     ScolariteModule,
     StructureModule,
+    EspaceEtudiantModule,
     EtudiantsModule,
     SanteModule,
   ],
