@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import sharp from 'sharp';
+import { retirerFondUni } from '../../../common/utils/fond-image.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import { AuditService } from '../../audit/audit.service.js';
@@ -139,7 +140,8 @@ export class FicheInscriptionService {
       if (!reponse.ok) return null;
       const source = Buffer.from(await reponse.arrayBuffer());
       if (source.length === 0 || source.length > 3_000_000) return null;
-      return await sharp(source, { limitInputPixels: 25_000_000 }).png().toBuffer();
+      const png = await sharp(source, { limitInputPixels: 25_000_000 }).png().toBuffer();
+      return await retirerFondUni(png); // enlève le fond gris ou blanc d'un logo JPEG
     } catch {
       return null;
     }

@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import sharp from 'sharp';
+import { retirerFondUni } from '../../common/utils/fond-image.js';
 
 const FORMATS_AUTORISES = ['jpeg', 'png', 'webp'];
 const LIMITE_PIXELS = 25_000_000; // contre les « bombes d'images » : fichier léger mais image gigantesque
@@ -25,14 +26,18 @@ export type LogoPrepare = ImagePreparee;
  */
 @Injectable()
 export class ImageService {
-  /** Logo : tient dans 512 x 512, jamais agrandi, transparence conservée. */
+  /** Logo : tient dans 512 x 512, jamais agrandi. Le fond uni d'un JPEG est rendu transparent. */
   async preparerLogo(source: Buffer): Promise<ImagePreparee> {
     await this.verifier(source, COTE_MIN_LOGO);
     try {
-      const { data, info } = await sharp(source, { limitInputPixels: LIMITE_PIXELS })
+      const reduit = await sharp(source, { limitInputPixels: LIMITE_PIXELS })
         .rotate() // corrige l'orientation (photos de téléphone)
         .resize({ width: COTE_MAX_LOGO, height: COTE_MAX_LOGO, fit: 'inside', withoutEnlargement: true })
-        .webp({ quality: 85 })
+        .png()
+        .toBuffer();
+      const sansFond = await retirerFondUni(reduit);
+      const { data, info } = await sharp(sansFond)
+        .webp({ quality: 85, alphaQuality: 100 })
         .toBuffer({ resolveWithObject: true });
       return { tampon: data, largeur: info.width, hauteur: info.height, octets: info.size };
     } catch {
