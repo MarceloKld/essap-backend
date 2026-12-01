@@ -12,6 +12,6 @@ import { PhotosEtudiantsController } from './photos.controller.js';
   imports: [MediasModule],
   controllers: [EtudiantsController, PhotosEtudiantsController],
   providers: [EtudiantsService, InscriptionsService, MatriculeService, FicheInscriptionService, PhotoEtudiantService],
-  exports: [PhotoEtudiantService], // l'espace étudiant s'en sert aussi
+  exports: [PhotoEtudiantService, InscriptionsService], // l'espace étudiant et les demandes s'en servent
 })
 export class EtudiantsModule {}

@@ -56,5 +56,7 @@ model Classe {
 
   @@unique([filiereId, code])
   @@index([institutId])
+  demandesInscription DemandeInscription[]
+
   @@map("classes")
 }

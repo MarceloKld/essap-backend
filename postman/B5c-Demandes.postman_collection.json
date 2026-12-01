@@ -1,0 +1,2694 @@
+{
+  "info": {
+    "name": "ESSAP - Tests B5c (demande d'inscription en ligne)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ],
+    "type": "bearer"
+  },
+  "event": [
+    {
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// À coller dans : collection > Scripts > Pre-request",
+          "// Avant CHAQUE requête : rafraîchit le jeton d'accès s'il est expiré (ou proche de l'être).",
+          "var sansJeton = ['/auth/connexion', '/auth/connexion-etudiant', '/auth/rafraichir', '/auth/deconnexion', '/sante'];",
+          "var chemin = pm.request.url.getPath();",
+          "var ignorer = sansJeton.some(function (c) { return chemin.endsWith(c); }) || chemin.indexOf('/public/') !== -1;",
+          "var expire = Number(pm.environment.get('accessExpireAt') || 0);",
+          "",
+          "if (!ignorer && Date.now() > expire - 30000) {",
+          "  pm.sendRequest({ url: pm.environment.get('baseUrl') + '/api/v1/auth/rafraichir', method: 'POST' }, function (err, res) {",
+          "    if (!err && res.code === 200) {",
+          "      var j = res.json();",
+          "      pm.environment.set('accessToken', j.jetonAcces);",
+          "      pm.environment.set('accessExpireAt', String(Date.now() + j.expireDansSecondes * 1000));",
+          "    }",
+          "  });",
+          "}"
+        ]
+      },
+      "listen": "prerequest"
+    },
+    {
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// À coller dans : collection > Scripts > Post-response",
+          "// Après CHAQUE requête : si la réponse contient un jeton d'accès, on le range dans l'environnement.",
+          "if (pm.response.code === 200) {",
+          "  try {",
+          "    var j = pm.response.json();",
+          "    if (j && j.jetonAcces) {",
+          "      pm.environment.set('accessToken', j.jetonAcces);",
+          "      pm.environment.set('accessExpireAt', String(Date.now() + j.expireDansSecondes * 1000));",
+          "    }",
+          "  } catch (e) { /* la réponse n'est pas du JSON : on ignore */ }",
+          "}"
+        ]
+      },
+      "listen": "test"
+    }
+  ],
+  "item": [
+    {
+      "name": "A. Formulaire public",
+      "item": [
+        {
+          "name": "01 - Le formulaire : etablissement, annee, filieres et classes",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var s = String(Date.now()).slice(-8);",
+                  "pm.environment.set('suffixe', s);",
+                  "pm.environment.set('telCand', '+2439' + s);"
+                ]
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Inscriptions ouvertes, annee 2026-2027', function () { pm.expect(j.ouvert).to.eql(true); pm.expect(j.annee).to.eql('2026-2027'); });",
+                  "pm.test('Filiere AP avec L1, L2, L3', function () { var f = j.filieres[0]; var cl = f.classes.map(function (c) { return c.code; }); pm.expect(f.code).to.eql('AP'); pm.expect(cl).to.include.members(['L1', 'L2', 'L3']); });",
+                  "pm.test('Aucune donnee sensible', function () { pm.expect(pm.response.text()).to.not.include('motDePasse'); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "02 - Etablissement inconnu = 404",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/INCONNU",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "INCONNU"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "03 - La question : jamais en cache",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Question et jeton', function () { pm.expect(j.question).to.include('Combien'); pm.expect(j.jeton).to.be.a('string'); pm.expect(j.validiteSecondes).to.eql(600); });",
+                  "pm.test('Pas de cache', function () { pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL/captcha",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL",
+                "captcha"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "B. Envoyer une demande",
+      "item": [
+        {
+          "name": "04 - Question",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { var m = /(\\d+)\\s*\\+\\s*(\\d+)/.exec(j.question); pm.environment.set('captchaJeton', j.jeton); pm.environment.set('captchaReponse', String(Number(m[1]) + Number(m[2]))); }"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL/captcha",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL",
+                "captcha"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "05 - Mauvaise reponse = 400",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(function () {}, 3000);"
+                ]
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('Reponse incorrecte', function () { pm.expect(j.message).to.include('incorrecte'); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"anneeObtention\": 2023,\r\n  \"contactUrgenceTelephone\": \"0899999999\",\r\n  \"telephone\": \"{{telCand}}\",\r\n  \"lieuNaissance\": \"Kinshasa\",\r\n  \"captchaJeton\": \"{{captchaJeton}}\",\r\n  \"etatCivil\": \"CELIBATAIRE\",\r\n  \"postnom\": \"Postman\",\r\n  \"classeCode\": \"L1\",\r\n  \"adresse\": \"Gombe\",\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"nationalite\": \"Congolaise\",\r\n  \"nom\": \"Mauvaise{{suffixe}}\",\r\n  \"prenom\": \"En ligne\",\r\n  \"sexe\": \"F\",\r\n  \"villePaysOrigine\": \"Kinshasa / RDC\",\r\n  \"dernierDiplome\": \"Diplome detat\",\r\n  \"captchaReponse\": \"1\",\r\n  \"contactUrgenceNom\": \"Parent Test\",\r\n  \"etablissementOrigine\": \"Lycee Postman\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "06 - Question",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { var m = /(\\d+)\\s*\\+\\s*(\\d+)/.exec(j.question); pm.environment.set('captchaJeton', j.jeton); pm.environment.set('captchaReponse', String(Number(m[1]) + Number(m[2]))); }"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL/captcha",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL",
+                "captcha"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "07 - Envoi INSTANTANE (robot) = 400",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('Verification echouee', function () { pm.expect(j.message).to.include('chou'); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"anneeObtention\": 2023,\r\n  \"villePaysOrigine\": \"Kinshasa / RDC\",\r\n  \"contactUrgenceTelephone\": \"0899999999\",\r\n  \"telephone\": \"{{telCand}}\",\r\n  \"lieuNaissance\": \"Kinshasa\",\r\n  \"etatCivil\": \"CELIBATAIRE\",\r\n  \"postnom\": \"Postman\",\r\n  \"classeCode\": \"L1\",\r\n  \"adresse\": \"Gombe\",\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"nationalite\": \"Congolaise\",\r\n  \"nom\": \"Candidat{{suffixe}}\",\r\n  \"captchaReponse\": \"{{captchaReponse}}\",\r\n  \"prenom\": \"En ligne\",\r\n  \"sexe\": \"F\",\r\n  \"etablissementOrigine\": \"Lycee Postman\",\r\n  \"dernierDiplome\": \"Diplome detat\",\r\n  \"captchaJeton\": \"{{captchaJeton}}\",\r\n  \"contactUrgenceNom\": \"Parent Test\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "08 - Question",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { var m = /(\\d+)\\s*\\+\\s*(\\d+)/.exec(j.question); pm.environment.set('captchaJeton', j.jeton); pm.environment.set('captchaReponse', String(Number(m[1]) + Number(m[2]))); }"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL/captcha",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL",
+                "captcha"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "09 - Demande valide : EN_ATTENTE avec une reference",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(function () {}, 3000);"
+                ]
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Reference D-XXXXXX, en attente', function () { pm.expect(j.reference).to.match(/^D-[A-Z0-9]{6}/); pm.expect(j.reference.length).to.eql(8); pm.expect(j.statut).to.eql('EN_ATTENTE'); });",
+                  "pm.test('Message de confirmation', function () { pm.expect(j.message).to.include('bien'); });",
+                  "if (j) { pm.environment.set('refDemande', String(j.reference)); }"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"anneeObtention\": 2023,\r\n  \"villePaysOrigine\": \"Kinshasa / RDC\",\r\n  \"contactUrgenceTelephone\": \"0899999999\",\r\n  \"telephone\": \"{{telCand}}\",\r\n  \"lieuNaissance\": \"Kinshasa\",\r\n  \"etatCivil\": \"CELIBATAIRE\",\r\n  \"postnom\": \"Postman\",\r\n  \"classeCode\": \"L1\",\r\n  \"adresse\": \"Gombe\",\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"nationalite\": \"Congolaise\",\r\n  \"nom\": \"Candidat{{suffixe}}\",\r\n  \"captchaReponse\": \"{{captchaReponse}}\",\r\n  \"prenom\": \"En ligne\",\r\n  \"sexe\": \"F\",\r\n  \"etablissementOrigine\": \"Lycee Postman\",\r\n  \"dernierDiplome\": \"Diplome detat\",\r\n  \"captchaJeton\": \"{{captchaJeton}}\",\r\n  \"contactUrgenceNom\": \"Parent Test\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "10 - Reutiliser le MEME jeton = 400",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('Jeton deja utilise', function () { pm.expect(j.message).to.include('utilis'); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"anneeObtention\": 2023,\r\n  \"villePaysOrigine\": \"Kinshasa / RDC\",\r\n  \"contactUrgenceTelephone\": \"0899999999\",\r\n  \"telephone\": \"{{telCand}}\",\r\n  \"lieuNaissance\": \"Kinshasa\",\r\n  \"etatCivil\": \"CELIBATAIRE\",\r\n  \"postnom\": \"Postman\",\r\n  \"classeCode\": \"L1\",\r\n  \"adresse\": \"Gombe\",\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"nationalite\": \"Congolaise\",\r\n  \"nom\": \"Candidat{{suffixe}}\",\r\n  \"captchaReponse\": \"{{captchaReponse}}\",\r\n  \"prenom\": \"En ligne\",\r\n  \"sexe\": \"F\",\r\n  \"etablissementOrigine\": \"Lycee Postman\",\r\n  \"dernierDiplome\": \"Diplome detat\",\r\n  \"captchaJeton\": \"{{captchaJeton}}\",\r\n  \"contactUrgenceNom\": \"Parent Test\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "11 - Question",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { var m = /(\\d+)\\s*\\+\\s*(\\d+)/.exec(j.question); pm.environment.set('captchaJeton', j.jeton); pm.environment.set('captchaReponse', String(Number(m[1]) + Number(m[2]))); }"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL/captcha",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL",
+                "captcha"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "12 - Champ piege rempli : faux succes, RIEN enregistre",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(function () {}, 3000);"
+                ]
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Le robot croit avoir reussi', function () { pm.expect(j.statut).to.eql('EN_ATTENTE'); });",
+                  "if (j) { pm.environment.set('refPiege', String(j.reference)); }"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"anneeObtention\": 2023,\r\n  \"contactUrgenceTelephone\": \"0899999999\",\r\n  \"telephone\": \"{{telCand}}\",\r\n  \"lieuNaissance\": \"Kinshasa\",\r\n  \"captchaJeton\": \"{{captchaJeton}}\",\r\n  \"etatCivil\": \"CELIBATAIRE\",\r\n  \"postnom\": \"Postman\",\r\n  \"classeCode\": \"L1\",\r\n  \"adresse\": \"Gombe\",\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"nationalite\": \"Congolaise\",\r\n  \"nom\": \"Piege{{suffixe}}\",\r\n  \"prenom\": \"En ligne\",\r\n  \"sexe\": \"F\",\r\n  \"siteWeb\": \"http://spam.example\",\r\n  \"villePaysOrigine\": \"Kinshasa / RDC\",\r\n  \"dernierDiplome\": \"Diplome detat\",\r\n  \"captchaReponse\": \"{{captchaReponse}}\",\r\n  \"contactUrgenceNom\": \"Parent Test\",\r\n  \"etablissementOrigine\": \"Lycee Postman\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "13 - Question",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { var m = /(\\d+)\\s*\\+\\s*(\\d+)/.exec(j.question); pm.environment.set('captchaJeton', j.jeton); pm.environment.set('captchaReponse', String(Number(m[1]) + Number(m[2]))); }"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL/captcha",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL",
+                "captcha"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "14 - Meme personne deja en attente = 409",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(function () {}, 3000);"
+                ]
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 409', function () { pm.response.to.have.status(409); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"anneeObtention\": 2023,\r\n  \"villePaysOrigine\": \"Kinshasa / RDC\",\r\n  \"contactUrgenceTelephone\": \"0899999999\",\r\n  \"telephone\": \"{{telCand}}\",\r\n  \"lieuNaissance\": \"Kinshasa\",\r\n  \"etatCivil\": \"CELIBATAIRE\",\r\n  \"postnom\": \"Postman\",\r\n  \"classeCode\": \"L1\",\r\n  \"adresse\": \"Gombe\",\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"nationalite\": \"Congolaise\",\r\n  \"nom\": \"Candidat{{suffixe}}\",\r\n  \"captchaReponse\": \"{{captchaReponse}}\",\r\n  \"prenom\": \"En ligne\",\r\n  \"sexe\": \"F\",\r\n  \"etablissementOrigine\": \"Lycee Postman\",\r\n  \"dernierDiplome\": \"Diplome detat\",\r\n  \"captchaJeton\": \"{{captchaJeton}}\",\r\n  \"contactUrgenceNom\": \"Parent Test\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "15 - Question",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { var m = /(\\d+)\\s*\\+\\s*(\\d+)/.exec(j.question); pm.environment.set('captchaJeton', j.jeton); pm.environment.set('captchaReponse', String(Number(m[1]) + Number(m[2]))); }"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL/captcha",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL",
+                "captcha"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "16 - Deuxieme candidat, meme telephone = 201",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(function () {}, 3000);"
+                ]
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"anneeObtention\": 2023,\r\n  \"contactUrgenceTelephone\": \"0899999999\",\r\n  \"telephone\": \"{{telCand}}\",\r\n  \"lieuNaissance\": \"Kinshasa\",\r\n  \"captchaJeton\": \"{{captchaJeton}}\",\r\n  \"etatCivil\": \"CELIBATAIRE\",\r\n  \"postnom\": \"Postman\",\r\n  \"classeCode\": \"L1\",\r\n  \"adresse\": \"Gombe\",\r\n  \"dateNaissance\": \"2005-05-21\",\r\n  \"nationalite\": \"Congolaise\",\r\n  \"nom\": \"CandidatDeux{{suffixe}}\",\r\n  \"prenom\": \"En ligne\",\r\n  \"sexe\": \"F\",\r\n  \"villePaysOrigine\": \"Kinshasa / RDC\",\r\n  \"dernierDiplome\": \"Diplome detat\",\r\n  \"captchaReponse\": \"{{captchaReponse}}\",\r\n  \"contactUrgenceNom\": \"Parent Test\",\r\n  \"etablissementOrigine\": \"Lycee Postman\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "17 - Question",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { var m = /(\\d+)\\s*\\+\\s*(\\d+)/.exec(j.question); pm.environment.set('captchaJeton', j.jeton); pm.environment.set('captchaReponse', String(Number(m[1]) + Number(m[2]))); }"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL/captcha",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL",
+                "captcha"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "18 - Troisieme candidat, meme telephone = 201",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(function () {}, 3000);"
+                ]
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"anneeObtention\": 2023,\r\n  \"contactUrgenceTelephone\": \"0899999999\",\r\n  \"telephone\": \"{{telCand}}\",\r\n  \"lieuNaissance\": \"Kinshasa\",\r\n  \"captchaJeton\": \"{{captchaJeton}}\",\r\n  \"etatCivil\": \"CELIBATAIRE\",\r\n  \"postnom\": \"Postman\",\r\n  \"classeCode\": \"L1\",\r\n  \"adresse\": \"Gombe\",\r\n  \"dateNaissance\": \"2005-06-22\",\r\n  \"nationalite\": \"Congolaise\",\r\n  \"nom\": \"CandidatTrois{{suffixe}}\",\r\n  \"prenom\": \"En ligne\",\r\n  \"sexe\": \"F\",\r\n  \"villePaysOrigine\": \"Kinshasa / RDC\",\r\n  \"dernierDiplome\": \"Diplome detat\",\r\n  \"captchaReponse\": \"{{captchaReponse}}\",\r\n  \"contactUrgenceNom\": \"Parent Test\",\r\n  \"etablissementOrigine\": \"Lycee Postman\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "19 - Question",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { var m = /(\\d+)\\s*\\+\\s*(\\d+)/.exec(j.question); pm.environment.set('captchaJeton', j.jeton); pm.environment.set('captchaReponse', String(Number(m[1]) + Number(m[2]))); }"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL/captcha",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL",
+                "captcha"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "20 - Quatrieme demande avec ce telephone = 429 (limite de 3 par jour)",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(function () {}, 3000);"
+                ]
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 429', function () { pm.response.to.have.status(429); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"anneeObtention\": 2023,\r\n  \"contactUrgenceTelephone\": \"0899999999\",\r\n  \"telephone\": \"{{telCand}}\",\r\n  \"lieuNaissance\": \"Kinshasa\",\r\n  \"captchaJeton\": \"{{captchaJeton}}\",\r\n  \"etatCivil\": \"CELIBATAIRE\",\r\n  \"postnom\": \"Postman\",\r\n  \"classeCode\": \"L1\",\r\n  \"adresse\": \"Gombe\",\r\n  \"dateNaissance\": \"2005-07-23\",\r\n  \"nationalite\": \"Congolaise\",\r\n  \"nom\": \"CandidatQuatre{{suffixe}}\",\r\n  \"prenom\": \"En ligne\",\r\n  \"sexe\": \"F\",\r\n  \"villePaysOrigine\": \"Kinshasa / RDC\",\r\n  \"dernierDiplome\": \"Diplome detat\",\r\n  \"captchaReponse\": \"{{captchaReponse}}\",\r\n  \"contactUrgenceNom\": \"Parent Test\",\r\n  \"etablissementOrigine\": \"Lycee Postman\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "21 - Question",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { var m = /(\\d+)\\s*\\+\\s*(\\d+)/.exec(j.question); pm.environment.set('captchaJeton', j.jeton); pm.environment.set('captchaReponse', String(Number(m[1]) + Number(m[2]))); }"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL/captcha",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL",
+                "captcha"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "22 - Classe inconnue = 400",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(function () {}, 3000);"
+                ]
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"anneeObtention\": 2023,\r\n  \"contactUrgenceTelephone\": \"0899999999\",\r\n  \"telephone\": \"{{telCand}}\",\r\n  \"lieuNaissance\": \"Kinshasa\",\r\n  \"captchaJeton\": \"{{captchaJeton}}\",\r\n  \"etatCivil\": \"CELIBATAIRE\",\r\n  \"postnom\": \"Postman\",\r\n  \"classeCode\": \"Z9\",\r\n  \"adresse\": \"Gombe\",\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"nationalite\": \"Congolaise\",\r\n  \"nom\": \"ClasseX{{suffixe}}\",\r\n  \"prenom\": \"En ligne\",\r\n  \"sexe\": \"F\",\r\n  \"villePaysOrigine\": \"Kinshasa / RDC\",\r\n  \"dernierDiplome\": \"Diplome detat\",\r\n  \"captchaReponse\": \"{{captchaReponse}}\",\r\n  \"contactUrgenceNom\": \"Parent Test\",\r\n  \"etablissementOrigine\": \"Lycee Postman\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "23 - Question",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { var m = /(\\d+)\\s*\\+\\s*(\\d+)/.exec(j.question); pm.environment.set('captchaJeton', j.jeton); pm.environment.set('captchaReponse', String(Number(m[1]) + Number(m[2]))); }"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL/captcha",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL",
+                "captcha"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "24 - Telephone obligatoire = 400",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(function () {}, 3000);"
+                ]
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('Message : telephone', function () { pm.expect(j.message).to.include('phone'); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"anneeObtention\": 2023,\r\n  \"contactUrgenceTelephone\": \"0899999999\",\r\n  \"lieuNaissance\": \"Kinshasa\",\r\n  \"captchaJeton\": \"{{captchaJeton}}\",\r\n  \"etatCivil\": \"CELIBATAIRE\",\r\n  \"postnom\": \"Postman\",\r\n  \"classeCode\": \"L1\",\r\n  \"adresse\": \"Gombe\",\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"nationalite\": \"Congolaise\",\r\n  \"nom\": \"SansTel{{suffixe}}\",\r\n  \"prenom\": \"En ligne\",\r\n  \"sexe\": \"F\",\r\n  \"villePaysOrigine\": \"Kinshasa / RDC\",\r\n  \"dernierDiplome\": \"Diplome detat\",\r\n  \"captchaReponse\": \"{{captchaReponse}}\",\r\n  \"contactUrgenceNom\": \"Parent Test\",\r\n  \"etablissementOrigine\": \"Lycee Postman\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "C. Suivi public",
+      "item": [
+        {
+          "name": "25 - Suivre sa demande : reference + date de naissance",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('En attente, pas encore de matricule', function () { pm.expect(j.statut).to.eql('EN_ATTENTE'); pm.expect(j.matricule).to.eql(null); });",
+                  "pm.test('Jamais en cache', function () { pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL/suivi?reference={{refDemande}}&dateNaissance=2005-04-20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL",
+                "suivi"
+              ],
+              "query": [
+                {
+                  "value": "{{refDemande}}",
+                  "key": "reference"
+                },
+                {
+                  "value": "2005-04-20",
+                  "key": "dateNaissance"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "26 - Mauvaise date de naissance = 404",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL/suivi?reference={{refDemande}}&dateNaissance=1999-01-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL",
+                "suivi"
+              ],
+              "query": [
+                {
+                  "value": "{{refDemande}}",
+                  "key": "reference"
+                },
+                {
+                  "value": "1999-01-01",
+                  "key": "dateNaissance"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "27 - Reference mal formee = 400",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL/suivi?reference=XYZ&dateNaissance=2005-04-20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL",
+                "suivi"
+              ],
+              "query": [
+                {
+                  "value": "XYZ",
+                  "key": "reference"
+                },
+                {
+                  "value": "2005-04-20",
+                  "key": "dateNaissance"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "28 - La demande du robot nexiste pas = 404",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL/suivi?reference={{refPiege}}&dateNaissance=2005-04-20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL",
+                "suivi"
+              ],
+              "query": [
+                {
+                  "value": "{{refPiege}}",
+                  "key": "reference"
+                },
+                {
+                  "value": "2005-04-20",
+                  "key": "dateNaissance"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "29 - Meme reference chez un AUTRE institut = 404",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-B/suivi?reference={{refDemande}}&dateNaissance=2005-04-20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-B",
+                "suivi"
+              ],
+              "query": [
+                {
+                  "value": "{{refDemande}}",
+                  "key": "reference"
+                },
+                {
+                  "value": "2005-04-20",
+                  "key": "dateNaissance"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "D. Traitement par le SGAC",
+      "item": [
+        {
+          "name": "30 - Connexion sgac.demo",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('sgacToken', j.jetonAcces); pm.environment.set('sgacExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"motDePasse\": \"Essap@Dev2026\",\r\n  \"identifiant\": \"sgac.demo\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "31 - Le badge : demandes en attente",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Au moins 4 en attente, un doublon possible', function () { pm.expect(j.enAttente).to.be.above(3); pm.expect(j.doublonsPossibles).to.be.above(0); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription/resume",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription",
+                "resume"
+              ]
+            }
+          }
+        },
+        {
+          "name": "32 - Mes 3 demandes de test, les plus anciennes dabord",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Exactement 3 demandes', function () { pm.expect(j.pagination.total).to.eql(3); pm.expect(j.donnees[0].classeCode).to.eql('L1'); });",
+                  "pm.test('Aucune adresse IP dans la liste', function () { pm.expect(pm.response.text()).to.not.include('adresseIp'); });",
+                  "if (j) { pm.environment.set('demandeId', j.donnees[0].id); pm.environment.set('demandeId2', j.donnees[1].id); pm.environment.set('refDemande2', j.donnees[1].reference); }"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription?statut=EN_ATTENTE&q={{suffixe}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription"
+              ],
+              "query": [
+                {
+                  "value": "EN_ATTENTE",
+                  "key": "statut"
+                },
+                {
+                  "value": "{{suffixe}}",
+                  "key": "q"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "33 - Detail dune demande : telephone normalise, pas de doublon",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Telephone au format international', function () { pm.expect(j.telephone).to.eql(pm.environment.get('telCand')); });",
+                  "pm.test('Pas de doublon, classe L1, filiere AP', function () { pm.expect(j.doublonPossible).to.eql(false); pm.expect(j.classeCode).to.eql('L1'); pm.expect(j.filiereCode).to.eql('AP'); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription/{{demandeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription",
+                "{{demandeId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "34 - La demande doublon (D-DEMO03) est signalee",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Doublon possible', function () { pm.expect(j.donnees[0].doublonPossible).to.eql(true); });",
+                  "if (j) { pm.environment.set('idDoublon', String(j.donnees[0].id)); }"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription?q=D-DEMO03",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription"
+              ],
+              "query": [
+                {
+                  "value": "D-DEMO03",
+                  "key": "q"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "35 - Son detail montre letudiant deja connu",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Etudiant correspondant : DM260001', function () { pm.expect(j.etudiantCorrespondant.matricule).to.eql('DM260001'); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription/{{idDoublon}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription",
+                "{{idDoublon}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "36 - Finaliser le doublon = 409 (etudiant deja connu)",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 409', function () { pm.response.to.have.status(409); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription/{{idDoublon}}/finaliser",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription",
+                "{{idDoublon}}",
+                "finaliser"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"faitA\": \"Kinshasa\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "37 - Apres cet echec, la demande reste EN_ATTENTE",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Toujours en attente', function () { pm.expect(j.statut).to.eql('EN_ATTENTE'); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription/{{idDoublon}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription",
+                "{{idDoublon}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "38 - FINALISER : letudiant est cree avec son matricule",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Demande finalisee', function () { pm.expect(j.demande.statut).to.eql('FINALISEE'); });",
+                  "pm.test('Matricule DM26 + 4 chiffres, compte cree', function () { pm.expect(j.etudiant.matricule).to.match(/^DM26[0-9]{4}/); pm.expect(j.etudiant.matricule.length).to.eql(8); pm.expect(j.compteCree).to.eql(true); });",
+                  "pm.test('Memes informations que la demande', function () { pm.expect(j.etudiant.dateNaissance).to.eql('2005-04-20'); pm.expect(j.inscription.piecesFournies.length).to.eql(2); });",
+                  "if (j) { pm.environment.set('etuId', j.etudiant.id); pm.environment.set('matriculeCand', j.etudiant.matricule); }"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription/{{demandeId}}/finaliser",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription",
+                "{{demandeId}}",
+                "finaliser"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"piecesFournies\": [\r\n    \"DIPLOME\",\r\n    \"IDENTITE\"\r\n  ],\r\n  \"faitA\": \"Kinshasa\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "39 - Finaliser une seconde fois = 409",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 409', function () { pm.response.to.have.status(409); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription/{{demandeId}}/finaliser",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription",
+                "{{demandeId}}",
+                "finaliser"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"faitA\": \"Kinshasa\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "40 - La demande est liee a letudiant cree",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('FINALISEE et etudiant lie', function () { pm.expect(j.statut).to.eql('FINALISEE'); pm.expect(j.etudiantCree.matricule).to.eql(pm.environment.get('matriculeCand')); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription/{{demandeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription",
+                "{{demandeId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "41 - Le candidat suit sa demande : il voit son matricule",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('FINALISEE avec matricule', function () { pm.expect(j.statut).to.eql('FINALISEE'); pm.expect(j.matricule).to.eql(pm.environment.get('matriculeCand')); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL/suivi?reference={{refDemande}}&dateNaissance=2005-04-20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL",
+                "suivi"
+              ],
+              "query": [
+                {
+                  "value": "{{refDemande}}",
+                  "key": "reference"
+                },
+                {
+                  "value": "2005-04-20",
+                  "key": "dateNaissance"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "42 - La demande de reinscription (D-DEMO05)",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('sgacToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('sgacExpire'));"
+                ]
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Type REINSCRIPTION', function () { pm.expect(j.donnees[0].typeDemande).to.eql('REINSCRIPTION'); });",
+                  "if (j) { pm.environment.set('idReinscription', String(j.donnees[0].id)); }"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription?q=D-DEMO05",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription"
+              ],
+              "query": [
+                {
+                  "value": "D-DEMO05",
+                  "key": "q"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "43 - Reinscription sans etudiant ni decision = 400",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription/{{idReinscription}}/finaliser",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription",
+                "{{idReinscription}}",
+                "finaliser"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"faitA\": \"Kinshasa\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "44 - Refuser avec un motif trop court = 400",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription/{{demandeId2}}/refuser",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription",
+                "{{demandeId2}}",
+                "refuser"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"motif\": \"x\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "45 - Refuser avec un motif",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('REFUSEE', function () { pm.expect(j.statut).to.eql('REFUSEE'); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription/{{demandeId2}}/refuser",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription",
+                "{{demandeId2}}",
+                "refuser"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"motif\": \"Pieces non conformes (test Postman)\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "46 - Refuser une seconde fois = 409",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 409', function () { pm.response.to.have.status(409); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription/{{demandeId2}}/refuser",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription",
+                "{{demandeId2}}",
+                "refuser"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"motif\": \"Pieces non conformes (test Postman)\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "47 - Le candidat voit que sa demande est refusee",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('REFUSEE, message neutre', function () { pm.expect(j.statut).to.eql('REFUSEE'); pm.expect(j.message).to.include('pas pu'); });",
+                  "pm.test('Le motif interne nest pas expose', function () { pm.expect(pm.response.text()).to.not.include('Pieces non conformes'); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL/suivi?reference={{refDemande2}}&dateNaissance=2005-05-21",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL",
+                "suivi"
+              ],
+              "query": [
+                {
+                  "value": "{{refDemande2}}",
+                  "key": "reference"
+                },
+                {
+                  "value": "2005-05-21",
+                  "key": "dateNaissance"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "48 - Finaliser une demande refusee = 409",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 409', function () { pm.response.to.have.status(409); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription/{{demandeId2}}/finaliser",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription",
+                "{{demandeId2}}",
+                "finaliser"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"faitA\": \"Kinshasa\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "49 - Le nouvel etudiant se connecte (matricule + date de naissance)",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Premiere connexion : profil a verifier, photo manquante', function () { pm.expect(j.profil.onboarding.profilAVerifier).to.eql(true); pm.expect(j.profil.onboarding.photoManquante).to.eql(true); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion-etudiant",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion-etudiant"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"matricule\": \"{{matriculeCand}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "E. Roles et isolation",
+      "item": [
+        {
+          "name": "50 - Un etudiant ne voit pas les demandes = 403",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription"
+              ]
+            }
+          }
+        },
+        {
+          "name": "51 - Connexion budget.demo",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"motDePasse\": \"Essap@Dev2026\",\r\n  \"identifiant\": \"budget.demo\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "52 - Le Budget ne voit pas les demandes = 403",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription"
+              ]
+            }
+          }
+        },
+        {
+          "name": "53 - SANS jeton = 401",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 401', function () { pm.response.to.have.status(401); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "54 - Connexion sgac.demob (autre institut)",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"motDePasse\": \"Essap@Dev2026\",\r\n  \"identifiant\": \"sgac.demob\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "55 - Detail dune demande dun autre institut = 404",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription/{{demandeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription",
+                "{{demandeId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "56 - Finaliser la demande dun autre institut = 404",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription/{{demandeId2}}/finaliser",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription",
+                "{{demandeId2}}",
+                "finaliser"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"faitA\": \"Kinshasa\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "57 - Refuser la demande dun autre institut = 404",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription/{{demandeId2}}/refuser",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription",
+                "{{demandeId2}}",
+                "refuser"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"motif\": \"Tentative depuis un autre institut\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "58 - La liste ne contient rien de DEMO-LOCAL",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Aucun resultat', function () { pm.expect(j.pagination.total).to.eql(0); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription?q={{suffixe}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription"
+              ],
+              "query": [
+                {
+                  "value": "{{suffixe}}",
+                  "key": "q"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "59 - Retour au SGAC",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"motDePasse\": \"Essap@Dev2026\",\r\n  \"identifiant\": \"sgac.demo\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

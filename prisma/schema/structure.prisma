@@ -37,6 +37,8 @@ model Institut {
   paiements          Paiement[]
   sequencesMatricule SequenceMatricule[]
 
+  demandesInscription DemandeInscription[]
+
   @@map("instituts")
 }
 
@@ -76,6 +78,8 @@ model AnneeScolaire {
   sequencesMatricule SequenceMatricule[]
 
   @@unique([institutId, libelle])
+  demandesAnnee DemandeInscription[]
+
   @@map("annees_scolaires")
 }
 

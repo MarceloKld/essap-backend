@@ -50,6 +50,8 @@ model Etudiant {
 
   @@index([institutId, matricule])
   @@index([nom, prenom])
+  demandesInscription DemandeInscription[]
+
   @@map("etudiants")
 }
 

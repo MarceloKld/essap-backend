@@ -1,0 +1,70 @@
+// ============================================================
+//  DEMANDES D'INSCRIPTION EN LIGNE (formulaire public)
+//  Elles restent ICI jusqu'à la validation du SGAC : aucun faux envoi n'atteint la table des étudiants.
+// ============================================================
+
+enum StatutDemande {
+  EN_ATTENTE  // reçue, en attente du passage au guichet
+  FINALISEE   // le SGAC a créé l'étudiant et attribué le matricule
+  REFUSEE
+
+  @@map("statut_demande")
+}
+
+model DemandeInscription {
+  id          String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  // Référence donnée au candidat pour suivre sa demande (ex. D-7K3M9Q)
+  reference   String          @unique @db.VarChar(12)
+  institutId  Int             @map("institut_id")
+  anneeId     Int             @map("annee_id")
+  classeId    Int             @map("classe_id")
+  typeDemande TypeInscription @default(INSCRIPTION) @map("type_demande") // INSCRIPTION ou REINSCRIPTION
+  statut      StatutDemande   @default(EN_ATTENTE)
+
+  // 1. Identification du candidat (comme sur la fiche papier)
+  nom           String     @db.VarChar(80)
+  postnom       String?    @db.VarChar(80)
+  prenom        String?    @db.VarChar(80)
+  sexe          Sexe
+  dateNaissance DateTime   @map("date_naissance") @db.Date
+  lieuNaissance String?    @map("lieu_naissance") @db.VarChar(100)
+  nationalite   String?    @db.VarChar(60)
+  etatCivil     EtatCivil? @map("etat_civil")
+  telephone     String     @db.VarChar(30)
+  email         String?    @db.VarChar(150)
+  adresse       String?    @db.VarChar(255)
+  contactUrgenceNom       String? @map("contact_urgence_nom") @db.VarChar(150)
+  contactUrgenceTelephone String? @map("contact_urgence_telephone") @db.VarChar(30)
+
+  // 2. Parcours scolaire et académique
+  dernierDiplome       String? @map("dernier_diplome") @db.VarChar(150)
+  anneeObtention       Int?    @map("annee_obtention")
+  etablissementOrigine String? @map("etablissement_origine") @db.VarChar(150)
+  villePaysOrigine     String? @map("ville_pays_origine") @db.VarChar(100)
+
+  // Réinscription : le matricule actuel donné par le candidat (aide le SGAC à retrouver sa fiche)
+  matriculeActuel String? @map("matricule_actuel") @db.VarChar(30)
+
+  // Contrôle (visible du personnel seulement)
+  doublonEtudiantId String?   @map("doublon_etudiant_id") @db.Uuid // étudiant déjà connu détecté
+  etudiantId        String?   @map("etudiant_id") @db.Uuid         // rempli à la finalisation
+  traiteePar        String?   @map("traitee_par") @db.Uuid
+  traiteeLe         DateTime? @map("traitee_le") @db.Timestamptz(3)
+  motifRefus        String?   @map("motif_refus") @db.VarChar(500)
+
+  // Traces anti-abus
+  adresseIp String?  @map("adresse_ip") @db.VarChar(45)
+  appareil  String?  @db.VarChar(255)
+  creeLe    DateTime @default(now()) @map("cree_le") @db.Timestamptz(3)
+  modifieLe DateTime @updatedAt @map("modifie_le") @db.Timestamptz(3)
+
+  institut Institut      @relation(fields: [institutId], references: [id])
+  annee    AnneeScolaire @relation(fields: [anneeId], references: [id])
+  classe   Classe        @relation(fields: [classeId], references: [id])
+  etudiant Etudiant?     @relation(fields: [etudiantId], references: [id])
+
+  @@index([institutId, statut, creeLe])
+  @@index([institutId, telephone, creeLe])
+  @@index([adresseIp, creeLe])
+  @@map("demandes_inscription")
+}
