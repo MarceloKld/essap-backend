@@ -35,6 +35,8 @@ model Filiere {
 
   @@unique([institutId, code])
   @@index([domaineId])
+  frais Frais[]
+
   @@map("filieres")
 }
 

@@ -1,0 +1,2445 @@
+{
+  "info": {
+    "name": "ESSAP - Tests B6a (frais, tranches et sous-tranches)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "bearer": [
+      {
+        "key": "token",
+        "type": "string",
+        "value": "{{accessToken}}"
+      }
+    ],
+    "type": "bearer"
+  },
+  "event": [
+    {
+      "script": {
+        "exec": [
+          "// À coller dans : collection > Scripts > Pre-request",
+          "// Avant CHAQUE requête : rafraîchit le jeton d'accès s'il est expiré (ou proche de l'être).",
+          "var sansJeton = ['/auth/connexion', '/auth/connexion-etudiant', '/auth/rafraichir', '/auth/deconnexion', '/sante'];",
+          "var chemin = pm.request.url.getPath();",
+          "var ignorer = sansJeton.some(function (c) { return chemin.endsWith(c); }) || chemin.indexOf('/public/') !== -1;",
+          "var expire = Number(pm.environment.get('accessExpireAt') || 0);",
+          "",
+          "if (!ignorer && Date.now() > expire - 30000) {",
+          "  pm.sendRequest({ url: pm.environment.get('baseUrl') + '/api/v1/auth/rafraichir', method: 'POST' }, function (err, res) {",
+          "    if (!err && res.code === 200) {",
+          "      var j = res.json();",
+          "      pm.environment.set('accessToken', j.jetonAcces);",
+          "      pm.environment.set('accessExpireAt', String(Date.now() + j.expireDansSecondes * 1000));",
+          "    }",
+          "  });",
+          "}"
+        ],
+        "type": "text/javascript"
+      },
+      "listen": "prerequest"
+    },
+    {
+      "script": {
+        "exec": [
+          "// À coller dans : collection > Scripts > Post-response",
+          "// Après CHAQUE requête : si la réponse contient un jeton d'accès, on le range dans l'environnement.",
+          "if (pm.response.code === 200) {",
+          "  try {",
+          "    var j = pm.response.json();",
+          "    if (j && j.jetonAcces) {",
+          "      pm.environment.set('accessToken', j.jetonAcces);",
+          "      pm.environment.set('accessExpireAt', String(Date.now() + j.expireDansSecondes * 1000));",
+          "    }",
+          "  } catch (e) { /* la réponse n'est pas du JSON : on ignore */ }",
+          "}"
+        ],
+        "type": "text/javascript"
+      },
+      "listen": "test"
+    }
+  ],
+  "item": [
+    {
+      "name": "A. Lecture",
+      "item": [
+        {
+          "name": "01 - Connexion sgac.demo",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('sgacToken', j.jetonAcces); pm.environment.set('sgacExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"identifiant\": \"sgac.demo\",\r\n  \"motDePasse\": \"Essap@Dev2026\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "02 - Categories : academiques et annexes",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Categories de base presentes', function () { var codes = j.map(function (c) { return c.code; }); pm.expect(codes).to.include.members(['INSCRIPTION', 'MINERVAL', 'INTERNET', 'CARTE']); });",
+                  "pm.test('MINERVAL academique, INTERNET annexe', function () { var n = {}; j.forEach(function (c) { n[c.code] = c.nature; }); pm.expect(n['MINERVAL']).to.eql('ACADEMIQUE'); pm.expect(n['INTERNET']).to.eql('ANNEXE'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais",
+                "categories"
+              ]
+            }
+          }
+        },
+        {
+          "name": "03 - Liste : montants en texte, deux devises, portees",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Minerval L1 : 300.00 USD, classe, avec plan', function () { var p = {}; j.donnees.forEach(function (f) { p[f.libelle] = f; }); pm.expect(p['Minerval L1'].montantTotal).to.eql('300.00'); pm.expect(p['Minerval L1'].devise).to.eql('USD'); pm.expect(p['Minerval L1'].portee).to.eql('CLASSE'); pm.expect(p['Minerval L1'].aUnPlan).to.eql(true); });",
+                  "pm.test('Frais internet : 20000.00 FC, toutes les classes', function () { var p = {}; j.donnees.forEach(function (f) { p[f.libelle] = f; }); pm.expect(p['Frais internet'].montantTotal).to.eql('20000.00'); pm.expect(p['Frais internet'].devise).to.eql('FC'); pm.expect(p['Frais internet'].portee).to.eql('TOUTES'); });",
+                  "pm.test('Laboratoire : annexe, sans plan', function () { var p = {}; j.donnees.forEach(function (f) { p[f.libelle] = f; }); pm.expect(p['Frais de laboratoire'].categorie.nature).to.eql('ANNEXE'); pm.expect(p['Frais de laboratoire'].aUnPlan).to.eql(false); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais?limite=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais"
+              ],
+              "query": [
+                {
+                  "value": "100",
+                  "key": "limite"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "04 - Filtre par classe L1 : sa classe + toutes les classes",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Minerval L1 oui, Minerval L2 non', function () { var noms = j.donnees.map(function (f) { return f.libelle; }); pm.expect(noms).to.include('Minerval L1'); pm.expect(noms).to.include('Frais de laboratoire'); pm.expect(noms).to.not.include('Minerval L2'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais?classeCode=L1&limite=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais"
+              ],
+              "query": [
+                {
+                  "value": "L1",
+                  "key": "classeCode"
+                },
+                {
+                  "value": "100",
+                  "key": "limite"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "05 - Frais applicables a L2",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Minerval L2 et frais internet, ni L1 ni TFC', function () { var noms = j.frais.map(function (f) { return f.libelle; }); pm.expect(noms).to.include('Minerval L2'); pm.expect(noms).to.include('Frais internet'); pm.expect(noms).to.not.include('Minerval L1'); pm.expect(noms).to.not.include('Frais de TFC'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais/applicables?classeCode=L2",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais",
+                "applicables"
+              ],
+              "query": [
+                {
+                  "value": "L2",
+                  "key": "classeCode"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "06 - Classe inconnue = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais/applicables?classeCode=ZZ",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais",
+                "applicables"
+              ],
+              "query": [
+                {
+                  "value": "ZZ",
+                  "key": "classeCode"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "07 - Frais applicables a L3 : tranches et sous-tranches",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Minerval L3 : 2 tranches, la seconde a 2 sous-tranches', function () { var m = j.frais.filter(function (f) { return f.libelle === 'Minerval L3'; })[0]; pm.expect(m.tranches.length).to.eql(2); pm.expect(m.tranches[0].montant).to.eql('200.00'); pm.expect(m.tranches[1].sousTranches.length).to.eql(2); });",
+                  "if (j) { var m = j.frais.filter(function (f) { return f.libelle === 'Minerval L3'; })[0]; pm.environment.set('minervalL3Id', m.id); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais/applicables?classeCode=L3",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais",
+                "applicables"
+              ],
+              "query": [
+                {
+                  "value": "L3",
+                  "key": "classeCode"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "08 - Detail du Minerval L3 : periodes et dates de fin",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Periode de la tranche 2', function () { pm.expect(j.tranches[1].debutLe).to.eql('2027-01-01'); pm.expect(j.tranches[1].echeanceLe).to.eql('2027-03-31'); });",
+                  "pm.test('Sous-tranches : date de fin seule, sans debut', function () { var s = j.tranches[1].sousTranches[0]; pm.expect(s.debutLe).to.eql(null); pm.expect(s.echeanceLe).to.eql('2027-02-15'); pm.expect(s.montant).to.eql('100.00'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais/{{minervalL3Id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais",
+                "{{minervalL3Id}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "B. Creer et modifier",
+      "item": [
+        {
+          "name": "09 - Creer un frais pour TOUTES les classes (USD, sans plan)",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.environment.set('suffixe', String(Date.now()).slice(-8));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Toutes les classes, 15.00 USD, sans plan', function () { pm.expect(j.portee).to.eql('TOUTES'); pm.expect(j.montantTotal).to.eql('15.00'); pm.expect(j.devise).to.eql('USD'); pm.expect(j.aUnPlan).to.eql(false); });",
+                  "if (j) { pm.environment.set('fraisId', String(j.id)); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"libelle\": \"Dossier{{suffixe}}\",\r\n  \"montantTotal\": 15,\r\n  \"categorieCode\": \"CARTE\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "10 - Meme frais = 409",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 409', function () { pm.response.to.have.status(409); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"libelle\": \"Dossier{{suffixe}}\",\r\n  \"montantTotal\": 15,\r\n  \"categorieCode\": \"CARTE\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "11 - Frais de filiere en FC avec un plan de 2 tranches",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Filiere AP, devise FC', function () { pm.expect(j.portee).to.eql('FILIERE'); pm.expect(j.filiere.code).to.eql('AP'); pm.expect(j.devise).to.eql('FC'); pm.expect(j.montantTotal).to.eql('10000.00'); });",
+                  "pm.test('Plan de 2 tranches avec periodes', function () { pm.expect(j.tranches.length).to.eql(2); pm.expect(j.tranches[0].debutLe).to.eql('2026-10-01'); pm.expect(j.tranches[1].echeanceLe).to.eql('2027-02-28'); });",
+                  "if (j) { pm.environment.set('fraisId2', String(j.id)); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"tranches\": [\r\n    {\r\n      \"libelle\": \"Tranche 1\",\r\n      \"montant\": 6000,\r\n      \"debutLe\": \"2026-10-01\",\r\n      \"echeanceLe\": \"2026-11-30\"\r\n    },\r\n    {\r\n      \"libelle\": \"Tranche 2\",\r\n      \"montant\": 4000,\r\n      \"debutLe\": \"2026-12-01\",\r\n      \"echeanceLe\": \"2027-02-28\"\r\n    }\r\n  ],\r\n  \"libelle\": \"Atelier{{suffixe}}\",\r\n  \"categorieCode\": \"LABO\",\r\n  \"filiereCode\": \"AP\",\r\n  \"devise\": \"FC\",\r\n  \"montantTotal\": 10000\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "12 - Somme des tranches differente du montant = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('Message : somme', function () { pm.expect(j.message).to.include('somme'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"libelle\": \"Somme{{suffixe}}\",\r\n  \"tranches\": [\r\n    {\r\n      \"montant\": 100,\r\n      \"libelle\": \"T1\"\r\n    },\r\n    {\r\n      \"montant\": 100,\r\n      \"libelle\": \"T2\"\r\n    }\r\n  ],\r\n  \"montantTotal\": 300,\r\n  \"categorieCode\": \"STAGE\",\r\n  \"classeCode\": \"L1\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "13 - Debut de periode apres la date de fin = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"libelle\": \"Dates{{suffixe}}\",\r\n  \"tranches\": [\r\n    {\r\n      \"libelle\": \"T1\",\r\n      \"montant\": 300,\r\n      \"debutLe\": \"2026-12-01\",\r\n      \"echeanceLe\": \"2026-11-01\"\r\n    }\r\n  ],\r\n  \"montantTotal\": 300,\r\n  \"categorieCode\": \"STAGE\",\r\n  \"classeCode\": \"L1\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "14 - Dates de fin qui reculent = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"libelle\": \"Ordre{{suffixe}}\",\r\n  \"tranches\": [\r\n    {\r\n      \"libelle\": \"T1\",\r\n      \"montant\": 100,\r\n      \"echeanceLe\": \"2027-02-28\"\r\n    },\r\n    {\r\n      \"libelle\": \"T2\",\r\n      \"montant\": 200,\r\n      \"echeanceLe\": \"2026-11-30\"\r\n    }\r\n  ],\r\n  \"montantTotal\": 300,\r\n  \"categorieCode\": \"STAGE\",\r\n  \"classeCode\": \"L1\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "15 - Somme des sous-tranches fausse = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"libelle\": \"Sous{{suffixe}}\",\r\n  \"tranches\": [\r\n    {\r\n      \"libelle\": \"T1\",\r\n      \"montant\": 300,\r\n      \"sousTranches\": [\r\n        {\r\n          \"montant\": 100,\r\n          \"libelle\": \"A\"\r\n        },\r\n        {\r\n          \"montant\": 100,\r\n          \"libelle\": \"B\"\r\n        }\r\n      ]\r\n    }\r\n  ],\r\n  \"montantTotal\": 300,\r\n  \"categorieCode\": \"STAGE\",\r\n  \"classeCode\": \"L1\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "16 - Une seule sous-tranche = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"libelle\": \"UneSous{{suffixe}}\",\r\n  \"tranches\": [\r\n    {\r\n      \"libelle\": \"T1\",\r\n      \"montant\": 300,\r\n      \"sousTranches\": [\r\n        {\r\n          \"montant\": 300,\r\n          \"libelle\": \"A\"\r\n        }\r\n      ]\r\n    }\r\n  ],\r\n  \"montantTotal\": 300,\r\n  \"categorieCode\": \"STAGE\",\r\n  \"classeCode\": \"L1\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "17 - Categorie inconnue = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"libelle\": \"Cat{{suffixe}}\",\r\n  \"montantTotal\": 300,\r\n  \"categorieCode\": \"INCONNUE\",\r\n  \"classeCode\": \"L1\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "18 - Montant negatif = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"libelle\": \"Neg{{suffixe}}\",\r\n  \"montantTotal\": -5,\r\n  \"categorieCode\": \"STAGE\",\r\n  \"classeCode\": \"L1\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "19 - Trois decimales = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"libelle\": \"Dec{{suffixe}}\",\r\n  \"montantTotal\": 10.123,\r\n  \"categorieCode\": \"STAGE\",\r\n  \"classeCode\": \"L1\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "20 - Devise EUR = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"libelle\": \"Dev{{suffixe}}\",\r\n  \"devise\": \"EUR\",\r\n  \"montantTotal\": 300,\r\n  \"categorieCode\": \"STAGE\",\r\n  \"classeCode\": \"L1\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "21 - Classe inconnue = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"libelle\": \"Cl{{suffixe}}\",\r\n  \"montantTotal\": 300,\r\n  \"categorieCode\": \"STAGE\",\r\n  \"classeCode\": \"Z9\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "22 - Frais dune classe avec tranches ET sous-tranches",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Portee classe L1', function () { pm.expect(j.portee).to.eql('CLASSE'); pm.expect(j.classe.code).to.eql('L1'); });",
+                  "pm.test('Tranche 1 sans periode, tranche 2 avec 2 sous-tranches', function () { pm.expect(j.tranches[0].debutLe).to.eql(null); pm.expect(j.tranches[0].echeanceLe).to.eql('2026-12-31'); pm.expect(j.tranches[1].sousTranches.length).to.eql(2); });",
+                  "if (j) { pm.environment.set('fraisId3', String(j.id)); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"libelle\": \"Classe{{suffixe}}\",\r\n  \"tranches\": [\r\n    {\r\n      \"libelle\": \"T1\",\r\n      \"montant\": 100,\r\n      \"echeanceLe\": \"2026-12-31\"\r\n    },\r\n    {\r\n      \"libelle\": \"T2\",\r\n      \"montant\": 200,\r\n      \"debutLe\": \"2027-01-01\",\r\n      \"sousTranches\": [\r\n        {\r\n          \"libelle\": \"A\",\r\n          \"montant\": 120,\r\n          \"echeanceLe\": \"2027-02-15\"\r\n        },\r\n        {\r\n          \"libelle\": \"B\",\r\n          \"montant\": 80,\r\n          \"echeanceLe\": \"2027-03-31\"\r\n        }\r\n      ],\r\n      \"echeanceLe\": \"2027-03-31\"\r\n    }\r\n  ],\r\n  \"montantTotal\": 300,\r\n  \"categorieCode\": \"STAGE\",\r\n  \"classeCode\": \"L1\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "23 - Modifier le libelle",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Libelle modifie', function () { pm.expect(j.libelle).to.eql('Dossier modifie' + pm.environment.get('suffixe')); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais/{{fraisId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais",
+                "{{fraisId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"libelle\": \"Dossier modifie{{suffixe}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "24 - Modifier le montant (sans plan, sans paiement)",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Montant 20.00', function () { pm.expect(j.montantTotal).to.eql('20.00'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais/{{fraisId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais",
+                "{{fraisId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"montantTotal\": 20\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "25 - Modifier le montant dun frais AVEC plan = 409",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 409', function () { pm.response.to.have.status(409); });",
+                  "pm.test('Message : plan de tranches', function () { pm.expect(j.message).to.include('plan'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais/{{fraisId2}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais",
+                "{{fraisId2}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"montantTotal\": 12000\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "26 - Supprimer le plan (liste vide)",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Plus de plan', function () { pm.expect(j.aUnPlan).to.eql(false); pm.expect(j.tranches.length).to.eql(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais/{{fraisId2}}/tranches",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais",
+                "{{fraisId2}}",
+                "tranches"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"tranches\": []\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "27 - Changer le montant sans plan",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Montant 12000.00', function () { pm.expect(j.montantTotal).to.eql('12000.00'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais/{{fraisId2}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais",
+                "{{fraisId2}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"montantTotal\": 12000\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "28 - Recreer un plan de 3 tranches (5000 + 4000 + 3000)",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Trois tranches', function () { pm.expect(j.tranches.length).to.eql(3); pm.expect(j.aUnPlan).to.eql(true); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais/{{fraisId2}}/tranches",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais",
+                "{{fraisId2}}",
+                "tranches"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"tranches\": [\r\n    {\r\n      \"libelle\": \"Tranche 1\",\r\n      \"montant\": 5000,\r\n      \"echeanceLe\": \"2026-11-30\"\r\n    },\r\n    {\r\n      \"libelle\": \"Tranche 2\",\r\n      \"montant\": 4000,\r\n      \"echeanceLe\": \"2027-01-31\"\r\n    },\r\n    {\r\n      \"libelle\": \"Tranche 3\",\r\n      \"montant\": 3000,\r\n      \"echeanceLe\": \"2027-03-31\"\r\n    }\r\n  ]\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "29 - Plan dont la somme est fausse = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais/{{fraisId2}}/tranches",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais",
+                "{{fraisId2}}",
+                "tranches"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"tranches\": [\r\n    {\r\n      \"montant\": 5000,\r\n      \"libelle\": \"Tranche 1\"\r\n    },\r\n    {\r\n      \"montant\": 4000,\r\n      \"libelle\": \"Tranche 2\"\r\n    }\r\n  ]\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "30 - Desactiver un frais",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Inactif', function () { pm.expect(j.actif).to.eql(false); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais/{{fraisId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais",
+                "{{fraisId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"actif\": false\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "31 - Un frais inactif nest plus propose",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Inactif absent, filiere et classe presents', function () { var noms = j.frais.map(function (f) { return f.libelle; }); var s = pm.environment.get('suffixe'); pm.expect(noms).to.not.include('Dossier modifie' + s); pm.expect(noms).to.include('Atelier' + s); pm.expect(noms).to.include('Classe' + s); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais/applicables?classeCode=L1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais",
+                "applicables"
+              ],
+              "query": [
+                {
+                  "value": "L1",
+                  "key": "classeCode"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "32 - Un frais inactif reste consultable",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Toujours la', function () { pm.expect(j.actif).to.eql(false); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais/{{fraisId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais",
+                "{{fraisId}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "C. Roles",
+      "item": [
+        {
+          "name": "33 - Connexion budget.demo",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"identifiant\": \"budget.demo\",\r\n  \"motDePasse\": \"Essap@Dev2026\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "34 - Le Budget LIT les frais",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Pagination', function () { pm.expect(j.donnees.length).to.be.at.most(5); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais?limite=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais"
+              ],
+              "query": [
+                {
+                  "value": "5",
+                  "key": "limite"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "35 - Le Budget ne peut PAS creer un frais = 403",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"libelle\": \"Dossier{{suffixe}}\",\r\n  \"montantTotal\": 15,\r\n  \"categorieCode\": \"CARTE\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "36 - Le Budget ne peut PAS modifier = 403",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais/{{fraisId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais",
+                "{{fraisId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"libelle\": \"Pirate\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "37 - Le Budget ne peut PAS changer un plan = 403",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais/{{fraisId2}}/tranches",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais",
+                "{{fraisId2}}",
+                "tranches"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"tranches\": []\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "38 - Connexion dg.demo",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"identifiant\": \"dg.demo\",\r\n  \"motDePasse\": \"Essap@Dev2026\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "39 - Identifiant de lInstitut DEMO-LOCAL",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('institutDemoId', String(j.donnees[0].id)); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/instituts?q=DEMO-LOCAL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "instituts"
+              ],
+              "query": [
+                {
+                  "value": "DEMO-LOCAL",
+                  "key": "q"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "40 - Le DG LIT les frais (en choisissant linstitut)",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais?limite=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais"
+              ],
+              "query": [
+                {
+                  "value": "5",
+                  "key": "limite"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "41 - Le DG ne cree pas de frais = 403",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"libelle\": \"Dossier{{suffixe}}\",\r\n  \"montantTotal\": 15,\r\n  \"categorieCode\": \"CARTE\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "42 - Connexion superadmin",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"identifiant\": \"superadmin\",\r\n  \"motDePasse\": \"Essap@Dev2026\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "43 - Le Super Admin ajoute une categorie",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.environment.set('codeCat', 'TST' + String(Date.now()).slice(-6));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Annexe', function () { pm.expect(j.nature).to.eql('ANNEXE'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais",
+                "categories"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"libelle\": \"Categorie de test\",\r\n  \"nature\": \"ANNEXE\",\r\n  \"code\": \"{{codeCat}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "44 - Meme code = 409",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 409', function () { pm.response.to.have.status(409); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais",
+                "categories"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"libelle\": \"Categorie de test\",\r\n  \"nature\": \"ANNEXE\",\r\n  \"code\": \"{{codeCat}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "45 - Nature invalide = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais",
+                "categories"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"libelle\": \"Bidon\",\r\n  \"nature\": \"AUTRE\",\r\n  \"code\": \"BIDON1\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "46 - Le Super Admin cree un frais avec la nouvelle categorie",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Categorie de test', function () { pm.expect(j.categorie.code).to.eql(pm.environment.get('codeCat')); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"libelle\": \"SA{{suffixe}}\",\r\n  \"montantTotal\": 25,\r\n  \"categorieCode\": \"{{codeCat}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "47 - Le SGAC ne peut PAS ajouter de categorie = 403",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('sgacToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('sgacExpire'));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais",
+                "categories"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"libelle\": \"Pirate\",\r\n  \"nature\": \"ANNEXE\",\r\n  \"code\": \"SGACCAT\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "D. Isolation",
+      "item": [
+        {
+          "name": "48 - Connexion sgac.demob (autre institut)",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"identifiant\": \"sgac.demob\",\r\n  \"motDePasse\": \"Essap@Dev2026\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "49 - Lire un frais dun autre institut = 404",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais/{{fraisId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais",
+                "{{fraisId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "50 - Modifier un frais dun autre institut = 404",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais/{{fraisId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais",
+                "{{fraisId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"libelle\": \"Pirate\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "51 - Changer le plan dun autre institut = 404",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais/{{fraisId2}}/tranches",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais",
+                "{{fraisId2}}",
+                "tranches"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"tranches\": []\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "52 - La liste ne contient rien de DEMO-LOCAL",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Aucun resultat', function () { pm.expect(j.pagination.total).to.eql(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais?q=Atelier{{suffixe}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais"
+              ],
+              "query": [
+                {
+                  "value": "Atelier{{suffixe}}",
+                  "key": "q"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "53 - SANS jeton = 401",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 401', function () { pm.response.to.have.status(401); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/frais",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "frais"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "54 - Retour au SGAC",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"identifiant\": \"sgac.demo\",\r\n  \"motDePasse\": \"Essap@Dev2026\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

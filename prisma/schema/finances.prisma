@@ -2,63 +2,10 @@
 //  FINANCES : frais, tranches, devises, paiements, reçus
 // ============================================================
 
-model CategorieFrais {
-  id      Int         @id @default(autoincrement())
-  code    String      @unique @db.VarChar(30)
-  libelle String      @db.VarChar(100)
-  nature  NatureFrais // ACADEMIQUE ou ANNEXE
-  actif   Boolean     @default(true)
-
-  frais Frais[]
-
-  @@map("categories_frais")
-}
 
 // Un frais = « Minerval L1 2026-2027 », avec son montant total et sa devise.
-model Frais {
-  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  institutId  Int      @map("institut_id")
-  anneeId      Int      @map("annee_id")
-  classeId     Int      @map("classe_id")
-  categorieId  Int      @map("categorie_id")
-  libelle      String   @db.VarChar(150)
-  montantTotal Decimal  @map("montant_total") @db.Decimal(14, 2)
-  devise       Devise   @default(USD)
-  actif        Boolean  @default(true)
-  creePar      String?  @map("cree_par") @db.Uuid
-  creeLe       DateTime @default(now()) @map("cree_le") @db.Timestamptz(3)
-  modifieLe    DateTime @updatedAt @map("modifie_le") @db.Timestamptz(3)
-
-  institut Institut      @relation(fields: [institutId], references: [id])
-  annee     AnneeScolaire  @relation(fields: [anneeId], references: [id])
-  classe    Classe         @relation(fields: [classeId], references: [id])
-  categorie CategorieFrais @relation(fields: [categorieId], references: [id])
-  tranches  Tranche[]
-  paiements Paiement[]
-
-  @@unique([institutId, anneeId, classeId, categorieId, libelle], map: "uq_frais_par_classe")
-  @@index([institutId, anneeId, classeId])
-  @@map("frais")
-}
 
 // Tranche, et sous-tranche grâce à parent_id (une tranche peut contenir des sous-tranches).
-model Tranche {
-  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  fraisId    String    @map("frais_id") @db.Uuid
-  parentId   String?   @map("parent_id") @db.Uuid
-  numero     Int
-  libelle    String    @db.VarChar(100)
-  montant    Decimal   @db.Decimal(14, 2)
-  echeanceLe DateTime? @map("echeance_le") @db.Date
-
-  frais        Frais      @relation(fields: [fraisId], references: [id])
-  parent       Tranche?   @relation("SousTranches", fields: [parentId], references: [id], onDelete: Restrict)
-  sousTranches Tranche[]  @relation("SousTranches")
-  paiements    Paiement[]
-
-  @@index([fraisId])
-  @@map("tranches")
-}
 
 // Historique des taux de change : on ne modifie jamais un taux, on en ajoute un nouveau.
 model TauxChange {

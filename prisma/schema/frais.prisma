@@ -1,0 +1,75 @@
+// ============================================================
+//  FRAIS, TRANCHES ET SOUS-TRANCHES
+// ============================================================
+
+// Catégories communes à tous les instituts : frais ACADÉMIQUES (inscription, minerval, stage, TFC...)
+// ou ANNEXES (labo, internet, carte...). Seuls les frais académiques comptent comme dette sur le reçu.
+model CategorieFrais {
+  id      Int         @id @default(autoincrement())
+  code    String      @unique @db.VarChar(30)
+  libelle String      @db.VarChar(100)
+  nature  NatureFrais
+  actif   Boolean     @default(true)
+
+  frais Frais[]
+
+  @@map("categories_frais")
+}
+
+// Un frais = « Minerval L1 2026-2027 », avec son montant total et SA devise (USD par défaut, FC possible).
+//
+// PORTÉE (à qui s'applique-t-il ?) :
+//   classe_id rempli                  -> cette classe seulement
+//   classe_id vide, filiere_id rempli -> toutes les classes de cette filière
+//   les deux vides                    -> TOUTES les classes de l'institut
+model Frais {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institutId   Int      @map("institut_id")
+  anneeId      Int      @map("annee_id")
+  filiereId    Int?     @map("filiere_id")
+  classeId     Int?     @map("classe_id")
+  categorieId  Int      @map("categorie_id")
+  libelle      String   @db.VarChar(150)
+  description  String?  @db.VarChar(500)
+  montantTotal Decimal  @map("montant_total") @db.Decimal(14, 2)
+  devise       Devise   @default(USD)
+  actif        Boolean  @default(true)
+  creePar      String?  @map("cree_par") @db.Uuid
+  creeLe       DateTime @default(now()) @map("cree_le") @db.Timestamptz(3)
+  modifieLe    DateTime @updatedAt @map("modifie_le") @db.Timestamptz(3)
+
+  institut  Institut       @relation(fields: [institutId], references: [id])
+  annee     AnneeScolaire  @relation(fields: [anneeId], references: [id])
+  filiere   Filiere?       @relation(fields: [filiereId], references: [id])
+  classe    Classe?        @relation(fields: [classeId], references: [id])
+  categorie CategorieFrais @relation(fields: [categorieId], references: [id])
+  tranches  Tranche[]
+  paiements Paiement[]
+
+  @@index([institutId, anneeId, classeId])
+  @@index([institutId, anneeId, filiereId])
+  @@map("frais")
+}
+
+// Tranche, ou sous-tranche si parent_id est rempli. Toutes les dates sont FACULTATIVES :
+//   - date de fin seule (« à payer avant le 30/11 »)
+//   - ou période : début + fin
+// Les montants sont dans la devise du frais.
+model Tranche {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  fraisId    String    @map("frais_id") @db.Uuid
+  parentId   String?   @map("parent_id") @db.Uuid
+  numero     Int
+  libelle    String    @db.VarChar(100)
+  montant    Decimal   @db.Decimal(14, 2)
+  debutLe    DateTime? @map("debut_le") @db.Date
+  echeanceLe DateTime? @map("echeance_le") @db.Date
+
+  frais        Frais      @relation(fields: [fraisId], references: [id])
+  parent       Tranche?   @relation("SousTranches", fields: [parentId], references: [id], onDelete: Restrict)
+  sousTranches Tranche[]  @relation("SousTranches")
+  paiements    Paiement[]
+
+  @@index([fraisId])
+  @@map("tranches")
+}
