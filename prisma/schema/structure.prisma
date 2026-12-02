@@ -39,6 +39,8 @@ model Institut {
 
   demandesInscription DemandeInscription[]
 
+  comptesBancaires CompteBancaire[]
+
   @@map("instituts")
 }
 

@@ -1,0 +1,2405 @@
+{
+  "info": {
+    "name": "ESSAP - Tests B6b (taux de change et comptes bancaires)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "bearer": [
+      {
+        "key": "token",
+        "type": "string",
+        "value": "{{accessToken}}"
+      }
+    ],
+    "type": "bearer"
+  },
+  "event": [
+    {
+      "script": {
+        "exec": [
+          "// À coller dans : collection > Scripts > Pre-request",
+          "// Avant CHAQUE requête : rafraîchit le jeton d'accès s'il est expiré (ou proche de l'être).",
+          "var sansJeton = ['/auth/connexion', '/auth/connexion-etudiant', '/auth/rafraichir', '/auth/deconnexion', '/sante'];",
+          "var chemin = pm.request.url.getPath();",
+          "var ignorer = sansJeton.some(function (c) { return chemin.endsWith(c); }) || chemin.indexOf('/public/') !== -1;",
+          "var expire = Number(pm.environment.get('accessExpireAt') || 0);",
+          "",
+          "if (!ignorer && Date.now() > expire - 30000) {",
+          "  pm.sendRequest({ url: pm.environment.get('baseUrl') + '/api/v1/auth/rafraichir', method: 'POST' }, function (err, res) {",
+          "    if (!err && res.code === 200) {",
+          "      var j = res.json();",
+          "      pm.environment.set('accessToken', j.jetonAcces);",
+          "      pm.environment.set('accessExpireAt', String(Date.now() + j.expireDansSecondes * 1000));",
+          "    }",
+          "  });",
+          "}"
+        ],
+        "type": "text/javascript"
+      },
+      "listen": "prerequest"
+    },
+    {
+      "script": {
+        "exec": [
+          "// À coller dans : collection > Scripts > Post-response",
+          "// Après CHAQUE requête : si la réponse contient un jeton d'accès, on le range dans l'environnement.",
+          "if (pm.response.code === 200) {",
+          "  try {",
+          "    var j = pm.response.json();",
+          "    if (j && j.jetonAcces) {",
+          "      pm.environment.set('accessToken', j.jetonAcces);",
+          "      pm.environment.set('accessExpireAt', String(Date.now() + j.expireDansSecondes * 1000));",
+          "    }",
+          "  } catch (e) { /* la réponse n'est pas du JSON : on ignore */ }",
+          "}"
+        ],
+        "type": "text/javascript"
+      },
+      "listen": "test"
+    }
+  ],
+  "item": [
+    {
+      "name": "Connexions",
+      "item": [
+        {
+          "name": "01 - Connexion budget.demo",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('budgetToken', j.jetonAcces); pm.environment.set('budgetExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"identifiant\": \"budget.demo\",\r\n  \"motDePasse\": \"Essap@Dev2026\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "21 - Connexion sgac.demo",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('sgacToken', j.jetonAcces); pm.environment.set('sgacExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"identifiant\": \"sgac.demo\",\r\n  \"motDePasse\": \"Essap@Dev2026\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "24 - Connexion dg.demo",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('dgToken', j.jetonAcces); pm.environment.set('dgExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"identifiant\": \"dg.demo\",\r\n  \"motDePasse\": \"Essap@Dev2026\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "47 - Connexion sgac.demob",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('demobToken', j.jetonAcces); pm.environment.set('demobExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"identifiant\": \"sgac.demob\",\r\n  \"motDePasse\": \"Essap@Dev2026\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "A. Taux de change",
+      "item": [
+        {
+          "name": "02 - Le taux en vigueur",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('USD vers FC, 6 decimales', function () { pm.expect(j.deviseSource).to.eql('USD'); pm.expect(j.deviseCible).to.eql('FC'); pm.expect(j.taux).to.match(/^[0-9]+[.][0-9]{6}/); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/taux-change/courant",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "taux-change",
+                "courant"
+              ]
+            }
+          }
+        },
+        {
+          "name": "03 - Fixer un taux de 2900",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Taux 2900.000000', function () { pm.expect(j.taux).to.eql('2900.000000'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/taux-change",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "taux-change"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"taux\": 2900\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "04 - 5000 sans confirmation (ecart > 50 pour cent) = 409",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 409', function () { pm.response.to.have.status(409); });",
+                  "pm.test('Message : confirmer', function () { pm.expect(j.message).to.include('confirmer'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/taux-change",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "taux-change"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"taux\": 5000\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "05 - 5000 avec confirmation = 201",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Taux 5000.000000', function () { pm.expect(j.taux).to.eql('5000.000000'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/taux-change",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "taux-change"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"confirmer\": true,\r\n  \"taux\": 5000\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "06 - Retour a 2900 (avec confirmation)",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Taux 2900.000000', function () { pm.expect(j.taux).to.eql('2900.000000'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/taux-change",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "taux-change"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"confirmer\": true,\r\n  \"taux\": 2900\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "07 - Taux nul = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/taux-change",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "taux-change"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"taux\": 0\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "08 - Sept decimales = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/taux-change",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "taux-change"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"taux\": 2900.1234567\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "09 - Taux trop eleve = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/taux-change",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "taux-change"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"taux\": 5000000\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "10 - Date de debut dans le passe = 409",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 409', function () { pm.response.to.have.status(409); });",
+                  "pm.test('Message : posterieur', function () { pm.expect(j.message).to.include('post'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/taux-change",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "taux-change"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"valideDepuis\": \"2020-01-01T00:00:00Z\",\r\n  \"taux\": 2900\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "11 - Date de debut a plus de 7 jours dans le futur = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/taux-change",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "taux-change"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"valideDepuis\": \"2099-01-01T00:00:00Z\",\r\n  \"taux\": 2900\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "12 - Historique : le plus recent dabord",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Le plus recent est 2900', function () { pm.expect(j.donnees[0].taux).to.eql('2900.000000'); pm.expect(j.pagination.total).to.be.above(3); });",
+                  "pm.test('Ordre decroissant', function () { var d = j.donnees.map(function (t) { return t.valideDepuis; }); pm.expect(d).to.eql(d.slice().sort().reverse()); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/taux-change?limite=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "taux-change"
+              ],
+              "query": [
+                {
+                  "value": "10",
+                  "key": "limite"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "13 - Convertir 100 USD en FC",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('290000.00 FC', function () { pm.expect(j.resultat).to.eql('290000.00'); pm.expect(j.taux).to.eql('2900.000000'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/taux-change/convertir?montant=100&de=USD&vers=FC",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "taux-change",
+                "convertir"
+              ],
+              "query": [
+                {
+                  "value": "100",
+                  "key": "montant"
+                },
+                {
+                  "value": "USD",
+                  "key": "de"
+                },
+                {
+                  "value": "FC",
+                  "key": "vers"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "14 - Convertir 145000 FC en USD",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('50.00 USD', function () { pm.expect(j.resultat).to.eql('50.00'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/taux-change/convertir?montant=145000&de=FC&vers=USD",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "taux-change",
+                "convertir"
+              ],
+              "query": [
+                {
+                  "value": "145000",
+                  "key": "montant"
+                },
+                {
+                  "value": "FC",
+                  "key": "de"
+                },
+                {
+                  "value": "USD",
+                  "key": "vers"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "15 - Convertir 1000 FC en USD : arrondi au centime",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('0.34 USD', function () { pm.expect(j.resultat).to.eql('0.34'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/taux-change/convertir?montant=1000&de=FC&vers=USD",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "taux-change",
+                "convertir"
+              ],
+              "query": [
+                {
+                  "value": "1000",
+                  "key": "montant"
+                },
+                {
+                  "value": "FC",
+                  "key": "de"
+                },
+                {
+                  "value": "USD",
+                  "key": "vers"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "16 - Meme devise : montant inchange, aucun taux",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Inchange', function () { pm.expect(j.resultat).to.eql('42.50'); pm.expect(j.taux).to.eql(null); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/taux-change/convertir?montant=42.5&de=USD&vers=USD",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "taux-change",
+                "convertir"
+              ],
+              "query": [
+                {
+                  "value": "42.5",
+                  "key": "montant"
+                },
+                {
+                  "value": "USD",
+                  "key": "de"
+                },
+                {
+                  "value": "USD",
+                  "key": "vers"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "17 - Au taux dune date passee (15 septembre : 2800)",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Taux de lepoque', function () { pm.expect(j.resultat).to.eql('280000.00'); pm.expect(j.taux).to.eql('2800.000000'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/taux-change/convertir?montant=100&de=USD&vers=FC&le=2026-09-15",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "taux-change",
+                "convertir"
+              ],
+              "query": [
+                {
+                  "value": "100",
+                  "key": "montant"
+                },
+                {
+                  "value": "USD",
+                  "key": "de"
+                },
+                {
+                  "value": "FC",
+                  "key": "vers"
+                },
+                {
+                  "value": "2026-09-15",
+                  "key": "le"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "18 - Avant le premier taux = 404",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/taux-change/convertir?montant=100&de=USD&vers=FC&le=2020-01-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "taux-change",
+                "convertir"
+              ],
+              "query": [
+                {
+                  "value": "100",
+                  "key": "montant"
+                },
+                {
+                  "value": "USD",
+                  "key": "de"
+                },
+                {
+                  "value": "FC",
+                  "key": "vers"
+                },
+                {
+                  "value": "2020-01-01",
+                  "key": "le"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "19 - Devise inconnue = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/taux-change/convertir?montant=100&de=EUR&vers=FC",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "taux-change",
+                "convertir"
+              ],
+              "query": [
+                {
+                  "value": "100",
+                  "key": "montant"
+                },
+                {
+                  "value": "EUR",
+                  "key": "de"
+                },
+                {
+                  "value": "FC",
+                  "key": "vers"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "20 - Montant negatif = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/taux-change/convertir?montant=-5&de=USD&vers=FC",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "taux-change",
+                "convertir"
+              ],
+              "query": [
+                {
+                  "value": "-5",
+                  "key": "montant"
+                },
+                {
+                  "value": "USD",
+                  "key": "de"
+                },
+                {
+                  "value": "FC",
+                  "key": "vers"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "22 - Le SGAC LIT le taux",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Taux 2900.000000', function () { pm.expect(j.taux).to.eql('2900.000000'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/taux-change/courant",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "taux-change",
+                "courant"
+              ]
+            }
+          }
+        },
+        {
+          "name": "23 - Le SGAC ne peut PAS fixer un taux = 403",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/taux-change",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "taux-change"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"taux\": 2900\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "25 - Identifiant de lInstitut DEMO-LOCAL",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('institutDemoId', String(j.donnees[0].id)); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/instituts?q=DEMO-LOCAL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "instituts"
+              ],
+              "query": [
+                {
+                  "value": "DEMO-LOCAL",
+                  "key": "q"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "26 - Le DG fixe un taux (en choisissant linstitut)",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Taux 2900.000000', function () { pm.expect(j.taux).to.eql('2900.000000'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/taux-change",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "taux-change"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"taux\": 2900\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "B. Comptes bancaires",
+      "item": [
+        {
+          "name": "27 - Ajouter un compte en dollars (SWIFT mis en majuscules)",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.environment.set('numCompte', '77' + String(Date.now()).slice(-10));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('USD, actif, visible, SWIFT en majuscules', function () { pm.expect(j.devise).to.eql('USD'); pm.expect(j.actif).to.eql(true); pm.expect(j.visibleEtudiants).to.eql(true); pm.expect(j.swift).to.eql('RAWBCDKX'); });",
+                  "if (j) { pm.environment.set('compteId', String(j.id)); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/comptes-bancaires",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "comptes-bancaires"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"swift\": \"rawbcdkx\",\r\n  \"visibleEtudiants\": true,\r\n  \"intitule\": \"ESSAP Compte Test\",\r\n  \"banque\": \"Rawbank\",\r\n  \"devise\": \"USD\",\r\n  \"numeroCompte\": \"{{numCompte}}\",\r\n  \"agence\": \"Gombe\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "28 - Meme compte = 409",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 409', function () { pm.response.to.have.status(409); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/comptes-bancaires",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "comptes-bancaires"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"swift\": \"rawbcdkx\",\r\n  \"visibleEtudiants\": true,\r\n  \"intitule\": \"ESSAP Compte Test\",\r\n  \"banque\": \"Rawbank\",\r\n  \"devise\": \"USD\",\r\n  \"numeroCompte\": \"{{numCompte}}\",\r\n  \"agence\": \"Gombe\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "29 - Un compte en francs sans les champs facultatifs",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.environment.set('numCompte2', '88' + String(Date.now()).slice(-10));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('FC, SWIFT et agence vides, non visible', function () { pm.expect(j.devise).to.eql('FC'); pm.expect(j.swift).to.eql(null); pm.expect(j.agence).to.eql(null); pm.expect(j.visibleEtudiants).to.eql(false); });",
+                  "if (j) { pm.environment.set('compteId2', String(j.id)); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/comptes-bancaires",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "comptes-bancaires"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"devise\": \"FC\",\r\n  \"banque\": \"Equity BCDC\",\r\n  \"numeroCompte\": \"{{numCompte2}}\",\r\n  \"intitule\": \"ESSAP Compte FC Test\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "30 - Devise EUR = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/comptes-bancaires",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "comptes-bancaires"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"devise\": \"EUR\",\r\n  \"banque\": \"Test\",\r\n  \"numeroCompte\": \"123456789\",\r\n  \"intitule\": \"Test\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "31 - Numero trop court = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/comptes-bancaires",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "comptes-bancaires"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"devise\": \"USD\",\r\n  \"banque\": \"Test\",\r\n  \"numeroCompte\": \"ab\",\r\n  \"intitule\": \"Test\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "32 - SWIFT invalide = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/comptes-bancaires",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "comptes-bancaires"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"swift\": \"XX\",\r\n  \"devise\": \"USD\",\r\n  \"banque\": \"Test\",\r\n  \"numeroCompte\": \"123456789\",\r\n  \"intitule\": \"Test\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "33 - Lister : les comptes de test et ceux du seed",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Mes deux comptes sont la', function () { var ids = j.donnees.map(function (c) { return c.id; }); pm.expect(ids).to.include(pm.environment.get('compteId')); pm.expect(ids).to.include(pm.environment.get('compteId2')); });",
+                  "pm.test('Les deux devises existent', function () { var d = j.donnees.map(function (c) { return c.devise; }); pm.expect(d).to.include('USD'); pm.expect(d).to.include('FC'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/comptes-bancaires?limite=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "comptes-bancaires"
+              ],
+              "query": [
+                {
+                  "value": "100",
+                  "key": "limite"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "34 - Filtre sur les comptes en francs",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Uniquement des FC', function () { pm.expect(j.donnees.every(function (c) { return c.devise === 'FC'; })).to.eql(true); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/comptes-bancaires?devise=FC&limite=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "comptes-bancaires"
+              ],
+              "query": [
+                {
+                  "value": "FC",
+                  "key": "devise"
+                },
+                {
+                  "value": "100",
+                  "key": "limite"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "35 - Detail dun compte",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Numero complet', function () { pm.expect(j.numeroCompte).to.eql(pm.environment.get('numCompte')); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/comptes-bancaires/{{compteId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "comptes-bancaires",
+                "{{compteId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "36 - Modifier lintitule et la visibilite",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Modifie', function () { pm.expect(j.intitule).to.eql('ESSAP Compte Test modifie'); pm.expect(j.visibleEtudiants).to.eql(false); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/comptes-bancaires/{{compteId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "comptes-bancaires",
+                "{{compteId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"visibleEtudiants\": false,\r\n  \"intitule\": \"ESSAP Compte Test modifie\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "37 - Changer le NUMERO est interdit = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/comptes-bancaires/{{compteId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "comptes-bancaires",
+                "{{compteId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"numeroCompte\": \"000000000\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "38 - Changer la DEVISE est interdit = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/comptes-bancaires/{{compteId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "comptes-bancaires",
+                "{{compteId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"devise\": \"FC\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "39 - Desactiver un compte",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Inactif', function () { pm.expect(j.actif).to.eql(false); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/comptes-bancaires/{{compteId2}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "comptes-bancaires",
+                "{{compteId2}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"actif\": false\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "40 - La liste des comptes ACTIFS ne le contient plus",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Compte desactive absent, compte actif present', function () { var ids = j.donnees.map(function (c) { return c.id; }); pm.expect(ids).to.not.include(pm.environment.get('compteId2')); pm.expect(ids).to.include(pm.environment.get('compteId')); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/comptes-bancaires?actif=true&limite=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "comptes-bancaires"
+              ],
+              "query": [
+                {
+                  "value": "true",
+                  "key": "actif"
+                },
+                {
+                  "value": "100",
+                  "key": "limite"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "41 - Un compte desactive reste consultable",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Toujours la', function () { pm.expect(j.actif).to.eql(false); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/comptes-bancaires/{{compteId2}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "comptes-bancaires",
+                "{{compteId2}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "C. Roles et isolation",
+      "item": [
+        {
+          "name": "42 - Le Budget LIT les comptes",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('budgetToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('budgetExpire'));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/comptes-bancaires?limite=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "comptes-bancaires"
+              ],
+              "query": [
+                {
+                  "value": "5",
+                  "key": "limite"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "43 - Le Budget ne peut PAS ajouter un compte = 403",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/comptes-bancaires",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "comptes-bancaires"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"swift\": \"rawbcdkx\",\r\n  \"visibleEtudiants\": true,\r\n  \"intitule\": \"ESSAP Compte Test\",\r\n  \"banque\": \"Rawbank\",\r\n  \"devise\": \"USD\",\r\n  \"numeroCompte\": \"{{numCompte}}\",\r\n  \"agence\": \"Gombe\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "44 - Le Budget ne peut PAS modifier un compte = 403",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/comptes-bancaires/{{compteId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "comptes-bancaires",
+                "{{compteId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"actif\": false\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "45 - Le SGAC LIT les comptes",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('sgacToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('sgacExpire'));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/comptes-bancaires?limite=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "comptes-bancaires"
+              ],
+              "query": [
+                {
+                  "value": "5",
+                  "key": "limite"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "46 - Le SGAC ne peut PAS ajouter un compte = 403",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/comptes-bancaires",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "comptes-bancaires"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"swift\": \"rawbcdkx\",\r\n  \"visibleEtudiants\": true,\r\n  \"intitule\": \"ESSAP Compte Test\",\r\n  \"banque\": \"Rawbank\",\r\n  \"devise\": \"USD\",\r\n  \"numeroCompte\": \"{{numCompte}}\",\r\n  \"agence\": \"Gombe\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "48 - Un autre institut ne voit PAS le compte = 404",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/comptes-bancaires/{{compteId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "comptes-bancaires",
+                "{{compteId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "49 - Sa liste ne contient pas mes comptes",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Aucun compte de DEMO-LOCAL', function () { var ids = j.donnees.map(function (c) { return c.id; }); pm.expect(ids).to.not.include(pm.environment.get('compteId')); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/comptes-bancaires?limite=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "comptes-bancaires"
+              ],
+              "query": [
+                {
+                  "value": "100",
+                  "key": "limite"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "50 - Ses taux sont independants (2850 du seed)",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Taux propre a DEMO-B', function () { pm.expect(j.taux).to.eql('2850.000000'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/taux-change/courant",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "taux-change",
+                "courant"
+              ]
+            }
+          }
+        },
+        {
+          "name": "51 - Il ne peut PAS fixer un taux = 403",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/taux-change",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "taux-change"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"taux\": 2900\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "52 - SANS jeton = 401",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 401', function () { pm.response.to.have.status(401); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/taux-change/courant",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "taux-change",
+                "courant"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+// ============================================================
+//  COMPTES BANCAIRES DE L'INSTITUT (facultatifs)
+// ============================================================
+
+// Compte sur lequel les étudiants peuvent verser. Un compte n'est JAMAIS supprimé : on le désactive.
+// La banque, le numéro et la devise ne se modifient pas : on crée un autre compte à la place.
+model CompteBancaire {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institutId       Int      @map("institut_id")
+  banque           String   @db.VarChar(100)
+  intitule         String   @db.VarChar(150) // titulaire du compte
+  numeroCompte     String   @map("numero_compte") @db.VarChar(40)
+  devise           Devise
+  agence           String?  @db.VarChar(100)
+  swift            String?  @db.VarChar(11)
+  visibleEtudiants Boolean  @default(false) @map("visible_etudiants") // peut être affiché aux étudiants
+  actif            Boolean  @default(true)
+  creePar          String?  @map("cree_par") @db.Uuid
+  creeLe           DateTime @default(now()) @map("cree_le") @db.Timestamptz(3)
+  modifieLe        DateTime @updatedAt @map("modifie_le") @db.Timestamptz(3)
+
+  institut Institut @relation(fields: [institutId], references: [id])
+
+  @@unique([institutId, banque, numeroCompte])
+  @@index([institutId, actif])
+  @@map("comptes_bancaires")
+}

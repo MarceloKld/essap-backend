@@ -9,3 +9,14 @@ export const centimesVersTexte = (centimes: number): string => (centimes / 100).
 type Decimal = { toFixed(decimales?: number): string };
 export const decimalVersTexte = (valeur: Decimal): string => valeur.toFixed(2);
 export const decimalVersCentimes = (valeur: Decimal): number => Math.round(Number(valeur.toFixed(2)) * 100);
+
+export type CodeDevise = 'USD' | 'FC';
+
+/**
+ * Convertit des centimes d'une devise à l'autre. Le taux est le nombre de FRANCS pour 1 DOLLAR.
+ *   USD vers FC : on multiplie ;  FC vers USD : on divise.   Arrondi au centime le plus proche.
+ */
+export function convertirCentimes(centimes: number, de: CodeDevise, vers: CodeDevise, taux: number): number {
+  if (de === vers) return centimes;
+  return de === 'USD' ? Math.round(centimes * taux) : Math.round(centimes / taux);
+}
