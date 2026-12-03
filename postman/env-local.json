@@ -1,0 +1,1 @@
+{ "name": "ESSAP - Local (newman)", "values": [ { "key": "baseUrl", "value": "http://localhost:4000", "enabled": true } ] }

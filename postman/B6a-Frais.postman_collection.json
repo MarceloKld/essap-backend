@@ -690,7 +690,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"libelle\": \"Sous{{suffixe}}\",\r\n  \"tranches\": [\r\n    {\r\n      \"libelle\": \"T1\",\r\n      \"montant\": 300,\r\n      \"sousTranches\": [\r\n        {\r\n          \"montant\": 100,\r\n          \"libelle\": \"A\"\r\n        },\r\n        {\r\n          \"montant\": 100,\r\n          \"libelle\": \"B\"\r\n        }\r\n      ]\r\n    }\r\n  ],\r\n  \"montantTotal\": 300,\r\n  \"categorieCode\": \"STAGE\",\r\n  \"classeCode\": \"L1\"\r\n}",
+              "raw": "{\r\n  \"libelle\": \"Sous{{suffixe}}\",\r\n  \"montantTotal\": 300,\r\n  \"classeCode\": \"L1\",\r\n  \"categorieCode\": \"STAGE\",\r\n  \"tranches\": [\r\n    {\r\n      \"libelle\": \"T1\",\r\n      \"montant\": 300,\r\n      \"sousTranches\": [\r\n        {\r\n          \"montant\": 100,\r\n          \"libelle\": \"A\"\r\n        },\r\n        {\r\n          \"montant\": 100,\r\n          \"libelle\": \"B\"\r\n        }\r\n      ]\r\n    }\r\n  ]\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -734,7 +734,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"libelle\": \"UneSous{{suffixe}}\",\r\n  \"tranches\": [\r\n    {\r\n      \"libelle\": \"T1\",\r\n      \"montant\": 300,\r\n      \"sousTranches\": [\r\n        {\r\n          \"montant\": 300,\r\n          \"libelle\": \"A\"\r\n        }\r\n      ]\r\n    }\r\n  ],\r\n  \"montantTotal\": 300,\r\n  \"categorieCode\": \"STAGE\",\r\n  \"classeCode\": \"L1\"\r\n}",
+              "raw": "{\r\n  \"libelle\": \"UneSous{{suffixe}}\",\r\n  \"montantTotal\": 300,\r\n  \"classeCode\": \"L1\",\r\n  \"categorieCode\": \"STAGE\",\r\n  \"tranches\": [\r\n    {\r\n      \"libelle\": \"T1\",\r\n      \"montant\": 300,\r\n      \"sousTranches\": [\r\n        {\r\n          \"montant\": 300,\r\n          \"libelle\": \"A\"\r\n        }\r\n      ]\r\n    }\r\n  ]\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1001,7 +1001,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"libelle\": \"Classe{{suffixe}}\",\r\n  \"tranches\": [\r\n    {\r\n      \"libelle\": \"T1\",\r\n      \"montant\": 100,\r\n      \"echeanceLe\": \"2026-12-31\"\r\n    },\r\n    {\r\n      \"libelle\": \"T2\",\r\n      \"montant\": 200,\r\n      \"debutLe\": \"2027-01-01\",\r\n      \"sousTranches\": [\r\n        {\r\n          \"libelle\": \"A\",\r\n          \"montant\": 120,\r\n          \"echeanceLe\": \"2027-02-15\"\r\n        },\r\n        {\r\n          \"libelle\": \"B\",\r\n          \"montant\": 80,\r\n          \"echeanceLe\": \"2027-03-31\"\r\n        }\r\n      ],\r\n      \"echeanceLe\": \"2027-03-31\"\r\n    }\r\n  ],\r\n  \"montantTotal\": 300,\r\n  \"categorieCode\": \"STAGE\",\r\n  \"classeCode\": \"L1\"\r\n}",
+              "raw": "{\r\n  \"libelle\": \"Classe{{suffixe}}\",\r\n  \"montantTotal\": 300,\r\n  \"classeCode\": \"L1\",\r\n  \"categorieCode\": \"STAGE\",\r\n  \"tranches\": [\r\n    {\r\n      \"libelle\": \"T1\",\r\n      \"montant\": 100,\r\n      \"echeanceLe\": \"2026-12-31\"\r\n    },\r\n    {\r\n      \"libelle\": \"T2\",\r\n      \"montant\": 200,\r\n      \"debutLe\": \"2027-01-01\",\r\n      \"echeanceLe\": \"2027-03-31\",\r\n      \"sousTranches\": [\r\n        {\r\n          \"libelle\": \"A\",\r\n          \"montant\": 120,\r\n          \"echeanceLe\": \"2027-02-15\"\r\n        },\r\n        {\r\n          \"libelle\": \"B\",\r\n          \"montant\": 80,\r\n          \"echeanceLe\": \"2027-03-31\"\r\n        }\r\n      ]\r\n    }\r\n  ]\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
