@@ -1,0 +1,48 @@
+// ============================================================
+//  JOURNAL DE CAISSE : fondation de la caisse centrale
+// ============================================================
+// Règles :
+//  - un paiement VALIDÉ écrit une ligne ENTREE dans la MÊME transaction que sa validation ;
+//  - une annulation n'efface rien : elle écrit une ligne SORTIE inverse (contre-passation) ;
+//  - une ligne ne se modifie et ne se supprime JAMAIS (un déclencheur de la base l'interdit).
+
+enum SensMouvement {
+  ENTREE
+  SORTIE
+
+  @@map("sens_mouvement")
+}
+
+enum TypeMouvement {
+  ENCAISSEMENT            // paiement validé
+  ANNULATION_ENCAISSEMENT // contre-passation d'un paiement annulé
+  DEPENSE                 // sortie d'argent (étape B6e)
+
+  @@map("type_mouvement")
+}
+
+model MouvementCaisse {
+  id               String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institutId       Int           @map("institut_id")
+  anneeId          Int?          @map("annee_id")
+  sens             SensMouvement
+  type             TypeMouvement
+  montant          Decimal       @db.Decimal(14, 2) // toujours positif : c'est le sens qui dit entrée ou sortie
+  devise           Devise                           // la devise de l'argent réellement manipulé
+  mode             ModePaiement
+  compteBancaireId String?       @map("compte_bancaire_id") @db.Uuid
+  paiementId       String?       @map("paiement_id") @db.Uuid
+  libelle          String        @db.VarChar(200)
+  operationLe      DateTime      @map("operation_le") @db.Timestamptz(3)
+  creePar          String?       @map("cree_par") @db.Uuid
+  creeLe           DateTime      @default(now()) @map("cree_le") @db.Timestamptz(3)
+
+  institut       Institut        @relation(fields: [institutId], references: [id])
+  compteBancaire CompteBancaire? @relation(fields: [compteBancaireId], references: [id])
+  paiement       Paiement?       @relation(fields: [paiementId], references: [id])
+
+  @@index([institutId, operationLe])
+  @@index([institutId, devise, mode])
+  @@index([paiementId])
+  @@map("mouvements_caisse")
+}

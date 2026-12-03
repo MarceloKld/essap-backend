@@ -20,6 +20,8 @@ model CompteBancaire {
   modifieLe        DateTime @updatedAt @map("modifie_le") @db.Timestamptz(3)
 
   institut Institut @relation(fields: [institutId], references: [id])
+  paiements  Paiement[]
+  mouvements MouvementCaisse[]
 
   @@unique([institutId, banque, numeroCompte])
   @@index([institutId, actif])

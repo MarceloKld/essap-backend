@@ -37,6 +37,9 @@ model Paiement {
   montant         Decimal        @db.Decimal(14, 2)
   devise          Devise
   tauxChangeId    Int?           @map("taux_change_id")
+  montantFrais     Decimal        @map("montant_frais") @db.Decimal(14, 2) // montant converti dans la devise du frais : c'est lui qui solde le frais
+  compteBancaireId String?        @map("compte_bancaire_id") @db.Uuid
+  cleIdempotence   String?        @map("cle_idempotence") @db.VarChar(64)  // anti double-clic : une clé par envoi
   mode            ModePaiement   @default(ESPECES)
   reference       String?        @db.VarChar(80)   // n° de bordereau, de transaction...
   statut          StatutPaiement @default(EN_ATTENTE)
@@ -57,11 +60,15 @@ model Paiement {
   frais       Frais         @relation(fields: [fraisId], references: [id])
   tranche     Tranche?      @relation(fields: [trancheId], references: [id])
   tauxChange  TauxChange?   @relation(fields: [tauxChangeId], references: [id])
+  compteBancaire CompteBancaire? @relation(fields: [compteBancaireId], references: [id])
+  mouvements     MouvementCaisse[]
   recus       Recu[]
 
   @@index([institutId, anneeId, etudiantId])
   @@index([etudiantId, fraisId])
   @@index([statut, payeLe])
+  @@index([institutId, payeLe])
+  @@unique([institutId, cleIdempotence])
   @@map("paiements")
 }
 

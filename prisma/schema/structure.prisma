@@ -41,6 +41,8 @@ model Institut {
 
   comptesBancaires CompteBancaire[]
 
+  mouvementsCaisse MouvementCaisse[]
+
   @@map("instituts")
 }
 
