@@ -17,6 +17,7 @@ import { StructureModule } from './modules/structure/structure.module.js';
 import { FraisModule } from './modules/frais/frais.module.js';
 import { TauxChangeModule } from './modules/taux-change/taux-change.module.js';
 import { ComptesBancairesModule } from './modules/comptes-bancaires/comptes-bancaires.module.js';
+import { PaiementsModule } from './modules/paiements/paiements.module.js';
 import { DemandesInscriptionModule } from './modules/demandes-inscription/demandes-inscription.module.js';
 import { EspaceEtudiantModule } from './modules/espace-etudiant/espace-etudiant.module.js';
 import { UtilisateursModule } from './modules/utilisateurs/utilisateurs.module.js';
@@ -48,6 +49,7 @@ import { UtilisateursModule } from './modules/utilisateurs/utilisateurs.module.j
     FraisModule,
     TauxChangeModule,
     ComptesBancairesModule,
+    PaiementsModule,
     DemandesInscriptionModule,
     EspaceEtudiantModule,
     EtudiantsModule,
