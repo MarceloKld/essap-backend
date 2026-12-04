@@ -1,0 +1,15 @@
+// ============================================================
+//  NUMÉROTATION DES REÇUS
+// ============================================================
+// Un compteur par institut et par année. Il s'incrémente DANS la transaction qui émet le reçu :
+// si la transaction échoue, le compteur est annulé avec elle, donc jamais de numéro perdu ni de doublon.
+model SequenceRecu {
+  institutId Int @map("institut_id")
+  annee      Int
+  dernier    Int @default(0)
+
+  institut Institut @relation(fields: [institutId], references: [id])
+
+  @@id([institutId, annee])
+  @@map("sequences_recu")
+}

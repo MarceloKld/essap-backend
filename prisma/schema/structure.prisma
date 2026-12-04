@@ -43,6 +43,8 @@ model Institut {
 
   mouvementsCaisse MouvementCaisse[]
 
+  sequencesRecu SequenceRecu[]
+
   @@map("instituts")
 }
 

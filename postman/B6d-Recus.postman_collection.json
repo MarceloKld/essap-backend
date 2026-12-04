@@ -1,0 +1,2139 @@
+{
+  "info": {
+    "name": "ESSAP - Tests B6d (recus : numerotation, instantane, duplicata)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "bearer": [
+      {
+        "type": "string",
+        "key": "token",
+        "value": "{{accessToken}}"
+      }
+    ],
+    "type": "bearer"
+  },
+  "event": [
+    {
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// À coller dans : collection > Scripts > Pre-request",
+          "// Avant CHAQUE requête : rafraîchit le jeton d'accès s'il est expiré (ou proche de l'être).",
+          "var sansJeton = ['/auth/connexion', '/auth/connexion-etudiant', '/auth/rafraichir', '/auth/deconnexion', '/sante'];",
+          "var chemin = pm.request.url.getPath();",
+          "var ignorer = sansJeton.some(function (c) { return chemin.endsWith(c); }) || chemin.indexOf('/public/') !== -1;",
+          "var expire = Number(pm.environment.get('accessExpireAt') || 0);",
+          "",
+          "if (!ignorer && Date.now() > expire - 30000) {",
+          "  pm.sendRequest({ url: pm.environment.get('baseUrl') + '/api/v1/auth/rafraichir', method: 'POST' }, function (err, res) {",
+          "    if (!err && res.code === 200) {",
+          "      var j = res.json();",
+          "      pm.environment.set('accessToken', j.jetonAcces);",
+          "      pm.environment.set('accessExpireAt', String(Date.now() + j.expireDansSecondes * 1000));",
+          "    }",
+          "  });",
+          "}"
+        ]
+      },
+      "listen": "prerequest"
+    },
+    {
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// À coller dans : collection > Scripts > Post-response",
+          "// Après CHAQUE requête : si la réponse contient un jeton d'accès, on le range dans l'environnement.",
+          "if (pm.response.code === 200) {",
+          "  try {",
+          "    var j = pm.response.json();",
+          "    if (j && j.jetonAcces) {",
+          "      pm.environment.set('accessToken', j.jetonAcces);",
+          "      pm.environment.set('accessExpireAt', String(Date.now() + j.expireDansSecondes * 1000));",
+          "    }",
+          "  } catch (e) { /* la réponse n'est pas du JSON : on ignore */ }",
+          "}"
+        ]
+      },
+      "listen": "test"
+    }
+  ],
+  "item": [
+    {
+      "name": "A. Preparation",
+      "item": [
+        {
+          "name": "01 - Connexion sgac.demo",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var s = String(Date.now()).slice(-8);",
+                  "pm.environment.set('suffixe', s);",
+                  "pm.environment.set('telCand', '+2439' + s);"
+                ]
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('sgacToken', j.jetonAcces); pm.environment.set('sgacExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"identifiant\": \"sgac.demo\",\r\n  \"motDePasse\": \"Essap@Dev2026\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "02 - Question anti-robot",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { var m = /(\\d+)\\s*\\+\\s*(\\d+)/.exec(j.question); pm.environment.set('captchaJeton', j.jeton); pm.environment.set('captchaReponse', String(Number(m[1]) + Number(m[2]))); }"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL/captcha",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL",
+                "captcha"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "03 - Demande dinscription en ligne",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(function () {}, 3000);"
+                ]
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"nom\": \"Payeur{{suffixe}}\",\r\n  \"contactUrgenceNom\": \"Parent Test\",\r\n  \"contactUrgenceTelephone\": \"0899999999\",\r\n  \"captchaReponse\": \"{{captchaReponse}}\",\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"telephone\": \"{{telCand}}\",\r\n  \"postnom\": \"Postman\",\r\n  \"captchaJeton\": \"{{captchaJeton}}\",\r\n  \"anneeObtention\": 2023,\r\n  \"lieuNaissance\": \"Kinshasa\",\r\n  \"villePaysOrigine\": \"Kinshasa / RDC\",\r\n  \"dernierDiplome\": \"Diplome detat\",\r\n  \"sexe\": \"F\",\r\n  \"prenom\": \"B6d\",\r\n  \"adresse\": \"Gombe\",\r\n  \"etablissementOrigine\": \"Lycee Postman\",\r\n  \"classeCode\": \"L1\",\r\n  \"nationalite\": \"Congolaise\",\r\n  \"etatCivil\": \"CELIBATAIRE\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "04 - Le SGAC retrouve la demande",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('sgacToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('sgacExpire'));"
+                ]
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('demandeId', j.donnees[0].id); }"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription?statut=EN_ATTENTE&q={{suffixe}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription"
+              ],
+              "query": [
+                {
+                  "value": "EN_ATTENTE",
+                  "key": "statut"
+                },
+                {
+                  "value": "{{suffixe}}",
+                  "key": "q"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "05 - Le SGAC finalise : matricule attribue",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('matricule', j.etudiant.matricule); pm.environment.set('etuId', j.etudiant.id); }"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription/{{demandeId}}/finaliser",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription",
+                "{{demandeId}}",
+                "finaliser"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"piecesFournies\": [\r\n    \"DIPLOME\",\r\n    \"IDENTITE\"\r\n  ],\r\n  \"faitA\": \"Kinshasa\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "06 - Connexion budget.demo",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('budgetToken', j.jetonAcces); pm.environment.set('budgetExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"identifiant\": \"budget.demo\",\r\n  \"motDePasse\": \"Essap@Dev2026\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "07 - Fixer le taux a 2900 (calculs previsibles)",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/taux-change",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "taux-change"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"taux\": 2900,\r\n  \"confirmer\": true\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "08 - Guichet : identifiants des frais",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { var f = j.frais; pm.environment.set('fraisInscId', f.filter(function (x) { return x.categorie === 'INSCRIPTION'; })[0].fraisId); pm.environment.set('fraisMinervalId', f.filter(function (x) { return x.categorie === 'MINERVAL'; })[0].fraisId); pm.environment.set('fraisLaboId', f.filter(function (x) { return x.libelle === 'Frais de laboratoire'; })[0].fraisId); pm.environment.set('fraisInternetId', f.filter(function (x) { return x.libelle === 'Frais internet'; })[0].fraisId); }"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/paiements/guichet?matricule={{matricule}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements",
+                "guichet"
+              ],
+              "query": [
+                {
+                  "value": "{{matricule}}",
+                  "key": "matricule"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "09 - Un compte bancaire en USD",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('compteUsdId', j.donnees[0].id); }"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/comptes-bancaires?devise=USD&actif=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "comptes-bancaires"
+              ],
+              "query": [
+                {
+                  "value": "USD",
+                  "key": "devise"
+                },
+                {
+                  "value": "true",
+                  "key": "actif"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "B. Emission des recus",
+      "item": [
+        {
+          "name": "10 - Inscription : 50 USD en especes (validee tout de suite)",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "if (j) { pm.environment.set('paiementInscId', String(j.id)); }"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "r1-{{suffixe}}",
+                "key": "Idempotency-Key"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/paiements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"mode\": \"ESPECES\",\r\n  \"devise\": \"USD\",\r\n  \"fraisId\": \"{{fraisInscId}}\",\r\n  \"montant\": 50,\r\n  \"matricule\": \"{{matricule}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "11 - Un recu a ete emis automatiquement",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Un seul recu pour ce paiement', function () { pm.expect(j.recus.length).to.eql(1); });",
+                  "pm.test('Numero R-PREFIXE+AA-NNNNNN', function () { var n = j.recus[0].numero; pm.expect(n).to.match(/^R-DM[0-9]{2}-[0-9]{6}/); pm.expect(n.length).to.eql(13); });",
+                  "pm.test('Etudiant, classe, annee, frais', function () { var c = j.recus[0].contenu; pm.expect(c.etudiant.matricule).to.eql(pm.environment.get('matricule')); pm.expect(c.etudiant.nom).to.include('Payeur'); pm.expect(c.classe.code).to.eql('L1'); pm.expect(c.annee).to.eql('2026-2027'); pm.expect(c.frais.categorie).to.eql('INSCRIPTION'); });",
+                  "pm.test('Paiement : 50.00 USD en especes, sans conversion', function () { var c = j.recus[0].contenu; pm.expect(c.paiement.montant).to.eql('50.00'); pm.expect(c.paiement.devise).to.eql('USD'); pm.expect(c.paiement.mode).to.eql('ESPECES'); pm.expect(c.conversion).to.eql(null); });",
+                  "pm.test('Reste sur ce frais : 0 ; dette academique au moins 300 USD', function () { var s = j.recus[0].contenu.situation; pm.expect(s.resteFrais).to.eql('0.00'); var d = s.detteAcademique.filter(function (x) { return x.devise === 'USD'; })[0]; pm.expect(Number(d.montant)).to.be.at.least(300); });",
+                  "pm.test('Retard : la premiere tranche du minerval est echue', function () { var r = j.recus[0].contenu.situation.retardAcademique.filter(function (x) { return x.devise === 'USD'; })[0]; pm.expect(Number(r.montant)).to.be.at.least(100); });",
+                  "pm.test('Entete de linstitut renseigne', function () { pm.expect(j.recus[0].contenu.institut.nom).to.be.a('string').and.not.empty; });",
+                  "pm.test('Pas encore imprime', function () { var i = j.recus[0].impressions; pm.expect(i.originalImprime).to.eql(false); pm.expect(i.duplicatas).to.eql(0); pm.expect(j.recus[0].annule).to.eql(false); });",
+                  "if (j) { var r = j.recus[0]; pm.environment.set('recuId', r.id); pm.environment.set('n1', String(parseInt(r.numero.slice(-6), 10))); }"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/recus/mes-recus-du-jour?paiementId={{paiementInscId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "recus",
+                "mes-recus-du-jour"
+              ],
+              "query": [
+                {
+                  "value": "{{paiementInscId}}",
+                  "key": "paiementId"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "12 - Minerval : 100000 FC (converti au taux du jour)",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "if (j) { pm.environment.set('paiementMinervalId', String(j.id)); }"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "r2-{{suffixe}}",
+                "key": "Idempotency-Key"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/paiements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"mode\": \"ESPECES\",\r\n  \"devise\": \"FC\",\r\n  \"fraisId\": \"{{fraisMinervalId}}\",\r\n  \"montant\": 100000,\r\n  \"matricule\": \"{{matricule}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "13 - Son recu garde la conversion et le numero suivant",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Recu en FC, credite 34.48 USD au taux 2900', function () { var c = j.recus[0].contenu; pm.expect(c.paiement.devise).to.eql('FC'); pm.expect(c.paiement.montant).to.eql('100000.00'); pm.expect(c.conversion.taux).to.eql('2900.000000'); pm.expect(c.conversion.montantCredite).to.eql('34.48'); pm.expect(c.conversion.deviseFrais).to.eql('USD'); });",
+                  "pm.test('Reste sur le minerval : 265.52 USD', function () { pm.expect(j.recus[0].contenu.situation.resteFrais).to.eql('265.52'); pm.expect(j.recus[0].contenu.situation.deviseFrais).to.eql('USD'); });",
+                  "pm.test('Numero = precedent + 1 (aucun trou)', function () { var n = parseInt(j.recus[0].numero.slice(-6), 10); pm.expect(n).to.eql(Number(pm.environment.get('n1')) + 1); });",
+                  "if (j) { pm.environment.set('n2', String(parseInt(j.recus[0].numero.slice(-6), 10))); }"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/recus/mes-recus-du-jour?paiementId={{paiementMinervalId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "recus",
+                "mes-recus-du-jour"
+              ],
+              "query": [
+                {
+                  "value": "{{paiementMinervalId}}",
+                  "key": "paiementId"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "14 - Depot bancaire de 40 USD (labo) : en attente",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('En attente', function () { pm.expect(j.statut).to.eql('EN_ATTENTE'); });",
+                  "if (j) { pm.environment.set('paiementBanqueId', String(j.id)); }"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "r3-{{suffixe}}",
+                "key": "Idempotency-Key"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/paiements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"montant\": 40,\r\n  \"compteBancaireId\": \"{{compteUsdId}}\",\r\n  \"fraisId\": \"{{fraisLaboId}}\",\r\n  \"reference\": \"BORD-{{suffixe}}\",\r\n  \"mode\": \"BANQUE\",\r\n  \"matricule\": \"{{matricule}}\",\r\n  \"devise\": \"USD\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "15 - Pas de recu tant que le paiement nest pas valide",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Aucun recu', function () { pm.expect(j.recus.length).to.eql(0); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/recus/mes-recus-du-jour?paiementId={{paiementBanqueId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "recus",
+                "mes-recus-du-jour"
+              ],
+              "query": [
+                {
+                  "value": "{{paiementBanqueId}}",
+                  "key": "paiementId"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "16 - Valider le depot",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Valide', function () { pm.expect(j.statut).to.eql('VALIDE'); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/paiements/{{paiementBanqueId}}/valider",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements",
+                "{{paiementBanqueId}}",
+                "valider"
+              ]
+            }
+          }
+        },
+        {
+          "name": "17 - Le recu apparait a la validation, avec le compte masque",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Un recu, mode BANQUE, bordereau, compte masque', function () { pm.expect(j.recus.length).to.eql(1); var p = j.recus[0].contenu.paiement; pm.expect(p.mode).to.eql('BANQUE'); pm.expect(p.reference).to.eql('BORD-' + pm.environment.get('suffixe')); pm.expect(p.compte.numero).to.match(/^[*]{4}/); });",
+                  "pm.test('Numero = precedent + 1', function () { var n = parseInt(j.recus[0].numero.slice(-6), 10); pm.expect(n).to.eql(Number(pm.environment.get('n2')) + 1); });",
+                  "if (j) { pm.environment.set('n3', String(parseInt(j.recus[0].numero.slice(-6), 10))); }"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/recus/mes-recus-du-jour?paiementId={{paiementBanqueId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "recus",
+                "mes-recus-du-jour"
+              ],
+              "query": [
+                {
+                  "value": "{{paiementBanqueId}}",
+                  "key": "paiementId"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "18 - Un paiement REFUSE (trop eleve) ne consomme aucun numero",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 409', function () { pm.response.to.have.status(409); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "r4-{{suffixe}}",
+                "key": "Idempotency-Key"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/paiements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"mode\": \"ESPECES\",\r\n  \"devise\": \"USD\",\r\n  \"fraisId\": \"{{fraisMinervalId}}\",\r\n  \"montant\": 500,\r\n  \"matricule\": \"{{matricule}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "19 - Frais internet (en FC) paye 7 USD",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "if (j) { pm.environment.set('paiementInternetId', String(j.id)); }"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "r5-{{suffixe}}",
+                "key": "Idempotency-Key"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/paiements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"mode\": \"ESPECES\",\r\n  \"devise\": \"USD\",\r\n  \"fraisId\": \"{{fraisInternetId}}\",\r\n  \"montant\": 7,\r\n  \"matricule\": \"{{matricule}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "20 - Son recu : numero suivant, frais en FC credite en entier",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Numero = precedent + 1 (le refus na rien consomme)', function () { var n = parseInt(j.recus[0].numero.slice(-6), 10); pm.expect(n).to.eql(Number(pm.environment.get('n3')) + 1); });",
+                  "pm.test('Recu 7 USD, credite 20000.00 FC', function () { var c = j.recus[0].contenu; pm.expect(c.paiement.devise).to.eql('USD'); pm.expect(c.conversion.deviseFrais).to.eql('FC'); pm.expect(c.conversion.montantCredite).to.eql('20000.00'); pm.expect(c.situation.resteFrais).to.eql('0.00'); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/recus/mes-recus-du-jour?paiementId={{paiementInternetId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "recus",
+                "mes-recus-du-jour"
+              ],
+              "query": [
+                {
+                  "value": "{{paiementInternetId}}",
+                  "key": "paiementId"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "21 - Double-clic sur ce paiement : 200, meme paiement",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Meme paiement', function () { pm.expect(j.id).to.eql(pm.environment.get('paiementInternetId')); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "r5-{{suffixe}}",
+                "key": "Idempotency-Key"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/paiements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"mode\": \"ESPECES\",\r\n  \"devise\": \"USD\",\r\n  \"fraisId\": \"{{fraisInternetId}}\",\r\n  \"montant\": 7,\r\n  \"matricule\": \"{{matricule}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "22 - Toujours UN SEUL recu pour ce paiement",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Un seul recu', function () { pm.expect(j.recus.length).to.eql(1); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/recus/mes-recus-du-jour?paiementId={{paiementInternetId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "recus",
+                "mes-recus-du-jour"
+              ],
+              "query": [
+                {
+                  "value": "{{paiementInternetId}}",
+                  "key": "paiementId"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "C. Original et duplicata",
+      "item": [
+        {
+          "name": "23 - Premiere impression : ORIGINAL",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('ORIGINAL, pas de numero de duplicata', function () { pm.expect(j.mention).to.eql('ORIGINAL'); pm.expect(j.numeroDuplicata).to.eql(null); pm.expect(j.recu.impressions.originalImprime).to.eql(true); pm.expect(j.recu.impressions.duplicatas).to.eql(0); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/recus/mes-recus-du-jour/{{recuId}}/imprimer",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "recus",
+                "mes-recus-du-jour",
+                "{{recuId}}",
+                "imprimer"
+              ]
+            }
+          }
+        },
+        {
+          "name": "24 - Deuxieme impression : DUPLICATA 1",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('DUPLICATA 1', function () { pm.expect(j.mention).to.match(/^DUPLICATA/); pm.expect(j.numeroDuplicata).to.eql(1); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/recus/mes-recus-du-jour/{{recuId}}/imprimer",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "recus",
+                "mes-recus-du-jour",
+                "{{recuId}}",
+                "imprimer"
+              ]
+            }
+          }
+        },
+        {
+          "name": "25 - Troisieme impression : DUPLICATA 2",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('DUPLICATA 2', function () { pm.expect(j.numeroDuplicata).to.eql(2); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/recus/mes-recus-du-jour/{{recuId}}/imprimer",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "recus",
+                "mes-recus-du-jour",
+                "{{recuId}}",
+                "imprimer"
+              ]
+            }
+          }
+        },
+        {
+          "name": "26 - Le compteur est conserve",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('2 duplicatas, original imprime', function () { pm.expect(j.impressions.duplicatas).to.eql(2); pm.expect(j.impressions.originalImprime).to.eql(true); });",
+                  "pm.test('Le contenu na pas change', function () { pm.expect(j.contenu.paiement.montant).to.eql('50.00'); pm.expect(j.numero).to.eql(j.contenu.numero); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/recus/mes-recus-du-jour/{{recuId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "recus",
+                "mes-recus-du-jour",
+                "{{recuId}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "D. Paiement annule",
+      "item": [
+        {
+          "name": "27 - Connexion superadmin",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('saToken', j.jetonAcces); pm.environment.set('saExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"identifiant\": \"superadmin\",\r\n  \"motDePasse\": \"Essap@Dev2026\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "28 - Identifiant de lInstitut DEMO-LOCAL",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('institutDemoId', String(j.donnees[0].id)); }"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/instituts?q=DEMO-LOCAL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "instituts"
+              ],
+              "query": [
+                {
+                  "value": "DEMO-LOCAL",
+                  "key": "q"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "29 - Le Super Admin annule le depot VALIDE",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Annule', function () { pm.expect(j.statut).to.eql('ANNULE'); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/paiements/{{paiementBanqueId}}/annulation-validee",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements",
+                "{{paiementBanqueId}}",
+                "annulation-validee"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"motif\": \"Bordereau finalement rejete par la banque\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "30 - Connexion dg.demo",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('dgToken', j.jetonAcces); pm.environment.set('dgExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"identifiant\": \"dg.demo\",\r\n  \"motDePasse\": \"Essap@Dev2026\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "31 - Le DG retrouve le recu : toujours la, marque annule",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Recu conserve, annule, motif visible', function () { pm.expect(j.donnees.length).to.eql(1); var r = j.donnees[0]; pm.expect(r.annule).to.eql(true); pm.expect(r.motifAnnulation).to.include('rejete'); });",
+                  "pm.test('Linstantane est intact', function () { pm.expect(j.donnees[0].contenu.paiement.montant).to.eql('40.00'); });",
+                  "if (j) { pm.environment.set('recuBanqueId', j.donnees[0].id); }"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/recus?paiementId={{paiementBanqueId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "recus"
+              ],
+              "query": [
+                {
+                  "value": "{{paiementBanqueId}}",
+                  "key": "paiementId"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "32 - Imprimer ce recu : ANNULE, sans duplicata",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('ANNULE, aucun numero de duplicata', function () { pm.expect(j.mention).to.include('ANNUL'); pm.expect(j.numeroDuplicata).to.eql(null); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/recus/{{recuBanqueId}}/imprimer",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "recus",
+                "{{recuBanqueId}}",
+                "imprimer"
+              ]
+            }
+          }
+        },
+        {
+          "name": "33 - Cette impression na rien compte",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Aucun compteur', function () { pm.expect(j.impressions.duplicatas).to.eql(0); pm.expect(j.impressions.originalImprime).to.eql(false); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/recus/{{recuBanqueId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "recus",
+                "{{recuBanqueId}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "E. Roles",
+      "item": [
+        {
+          "name": "34 - Le SGAC voit tous les recus de letudiant",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('sgacToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('sgacExpire'));"
+                ]
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Exactement 4 recus (inscription, minerval, depot, internet)', function () { pm.expect(j.pagination.total).to.eql(4); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/recus?q={{matricule}}&limite=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "recus"
+              ],
+              "query": [
+                {
+                  "value": "{{matricule}}",
+                  "key": "q"
+                },
+                {
+                  "value": "50",
+                  "key": "limite"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "35 - Le SGAC lit un recu avec son instantane",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Contenu complet', function () { pm.expect(j.contenu.etudiant.matricule).to.eql(pm.environment.get('matricule')); pm.expect(j.contenu.situation).to.have.property('detteAcademique'); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/recus/{{recuId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "recus",
+                "{{recuId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "36 - Le SGAC imprime : le duplicata suit (numero 3)",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('DUPLICATA 3', function () { pm.expect(j.numeroDuplicata).to.eql(3); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/recus/{{recuId}}/imprimer",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "recus",
+                "{{recuId}}",
+                "imprimer"
+              ]
+            }
+          }
+        },
+        {
+          "name": "37 - Le SGAC na pas de reçus personnels = 403",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/recus/mes-recus-du-jour",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "recus",
+                "mes-recus-du-jour"
+              ]
+            }
+          }
+        },
+        {
+          "name": "38 - Le Budget voit SES recus du jour, dont le recu annule",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('budgetToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('budgetExpire'));"
+                ]
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Au moins ses 4 recus, dont un annule', function () { pm.expect(j.recus.length).to.be.at.least(4); pm.expect(j.recus.some(function (r) { return r.annule === true; })).to.eql(true); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/recus/mes-recus-du-jour",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "recus",
+                "mes-recus-du-jour"
+              ]
+            }
+          }
+        },
+        {
+          "name": "39 - Le Budget lit un de ses recus",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/recus/mes-recus-du-jour/{{recuId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "recus",
+                "mes-recus-du-jour",
+                "{{recuId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "40 - Le Budget ne voit PAS la liste generale = 403",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/recus",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "recus"
+              ]
+            }
+          }
+        },
+        {
+          "name": "41 - Le Budget ne lit PAS par la route generale = 403",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/recus/{{recuId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "recus",
+                "{{recuId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "42 - Le Budget nimprime PAS par la route generale = 403",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/recus/{{recuId}}/imprimer",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "recus",
+                "{{recuId}}",
+                "imprimer"
+              ]
+            }
+          }
+        },
+        {
+          "name": "43 - SANS jeton = 401",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 401', function () { pm.response.to.have.status(401); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/recus/mes-recus-du-jour",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "recus",
+                "mes-recus-du-jour"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "F. Isolation",
+      "item": [
+        {
+          "name": "44 - Connexion budget.demob",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('demobBudgetToken', j.jetonAcces); pm.environment.set('demobBudgetExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"identifiant\": \"budget.demob\",\r\n  \"motDePasse\": \"Essap@Dev2026\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "45 - Un autre institut ne lit pas ce recu = 404",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/recus/mes-recus-du-jour/{{recuId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "recus",
+                "mes-recus-du-jour",
+                "{{recuId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "46 - Ses recus du jour ne contiennent rien de DEMO-LOCAL",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Aucun recu de cet etudiant', function () { pm.expect(j.recus.filter(function (r) { return r.contenu.etudiant.matricule === pm.environment.get('matricule'); }).length).to.eql(0); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/recus/mes-recus-du-jour",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "recus",
+                "mes-recus-du-jour"
+              ]
+            }
+          }
+        },
+        {
+          "name": "47 - Il ne peut pas imprimer ce recu = 404",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/recus/mes-recus-du-jour/{{recuId}}/imprimer",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "recus",
+                "mes-recus-du-jour",
+                "{{recuId}}",
+                "imprimer"
+              ]
+            }
+          }
+        },
+        {
+          "name": "48 - Connexion sgac.demob",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('demobSgacToken', j.jetonAcces); pm.environment.set('demobSgacExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"identifiant\": \"sgac.demob\",\r\n  \"motDePasse\": \"Essap@Dev2026\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "49 - Le SGAC dun autre institut ne lit pas ce recu = 404",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/recus/{{recuId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "recus",
+                "{{recuId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "50 - Sa liste ne contient rien de cet etudiant",
+          "event": [
+            {
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Aucun resultat', function () { pm.expect(j.pagination.total).to.eql(0); });"
+                ]
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/recus?q={{matricule}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "recus"
+              ],
+              "query": [
+                {
+                  "value": "{{matricule}}",
+                  "key": "q"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

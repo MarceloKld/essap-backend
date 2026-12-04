@@ -82,6 +82,7 @@ model Recu {
   snapshot            Json
   remplaceParId       String?    @unique @map("remplace_par_id") @db.Uuid
   nombreReimpressions Int        @default(0) @map("nombre_reimpressions")
+  premiereImpressionLe DateTime? @map("premiere_impression_le") @db.Timestamptz(3)
   genereLe            DateTime   @default(now()) @map("genere_le") @db.Timestamptz(3)
   generePar           String?    @map("genere_par") @db.Uuid
 

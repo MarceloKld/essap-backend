@@ -9,6 +9,7 @@ import { centimesVersTexte, convertirCentimes, decimalVersCentimes, decimalVersT
 import { lireDateIso, versTexteDate } from '../../common/utils/dates.js';
 import { estViolationUnicite } from '../../common/utils/erreurs-prisma.js';
 import { TauxChangeService } from '../taux-change/taux-change.service.js';
+import { RecusService } from '../recus/recus.service.js';
 import { calculerSituation, dateDuJour, lignesDuFrais, type LigneSituation, type SituationFrais, type TrancheArbre } from './calculs-paiement.js';
 import type { AnnulerPaiementDto, CreerPaiementDto, GuichetDto, ListerPaiementsDto } from './dto/paiement.dto.js';
 
@@ -155,6 +156,7 @@ export class PaiementsService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly taux: TauxChangeService,
+    private readonly recus: RecusService,
   ) {}
 
   // =====================================================================
@@ -280,6 +282,7 @@ export class PaiementsService {
             libelle: `Encaissement ${frais.libelle} - ${etudiant.matricule ?? ''}`, operationLe: maintenant, creePar: acteur.sub,
           });
         }
+        if (immediat) await this.emettreRecu(tx, institutId, cree.id, acteur.sub);
         return cree;
       });
 
@@ -322,6 +325,7 @@ export class PaiementsService {
         devise: p.devise, mode: p.mode, compteBancaireId: p.compteBancaire ? p.compteBancaire.id : null, paiementId: id,
         libelle: `Encaissement ${p.frais.libelle} - ${p.etudiant.matricule ?? ''}`, operationLe: maintenant, creePar: acteur.sub,
       });
+      await this.emettreRecu(tx, institutId, id, acteur.sub);
       return tx.paiement.findFirstOrThrow({ where: { id }, select: CHAMPS_PAIEMENT });
     });
 
@@ -585,6 +589,33 @@ export class PaiementsService {
     const inscriptionValidee =
       codeEntree === null || frais.filter((f) => f.categorie.code === codeEntree).every((f) => f.situation.resteCentimes === 0);
     return { inscription, codeEntree, inscriptionValidee, frais };
+  }
+
+  /**
+   * Émet le reçu d'un paiement VALIDÉ, dans la MÊME transaction que la validation :
+   * il n'existe donc jamais de paiement validé sans reçu. Le reçu garde « l'instantané » du reste à payer.
+   */
+  private async emettreRecu(tx: Db, institutId: number, paiementId: string, acteurId: string): Promise<void> {
+    const p = await tx.paiement.findFirstOrThrow({ where: { id: paiementId, institutId }, select: { etudiantId: true, anneeId: true, fraisId: true } });
+    const situation = await this.situationEtudiant(tx, institutId, p.etudiantId, p.anneeId);
+    const frais = situation?.frais.find((f) => f.id === p.fraisId);
+    const parDevise = (champ: 'resteCentimes' | 'retardCentimes') => {
+      const totaux = new Map<CodeDevise, number>();
+      for (const f of situation?.frais ?? []) {
+        if (f.categorie.nature !== 'ACADEMIQUE') continue; // seuls les frais académiques comptent comme dette
+        totaux.set(f.devise, (totaux.get(f.devise) ?? 0) + f.situation[champ]);
+      }
+      return [...totaux.entries()].map(([devise, centimes]) => ({ devise, centimes }));
+    };
+    await this.recus.emettre(tx, {
+      institutId, paiementId, acteurId,
+      resume: {
+        resteFraisCentimes: frais?.situation.resteCentimes ?? 0,
+        deviseFrais: frais?.devise ?? 'USD',
+        detteAcademique: parDevise('resteCentimes'),
+        retardAcademique: parDevise('retardCentimes'),
+      },
+    });
   }
 
   private fraisConcerne(frais: { classeId: number | null; filiereId: number | null }, classe: { id: number; filiereId: number }): boolean {
