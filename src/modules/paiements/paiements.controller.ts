@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Headers, Param, ParseUUIDPipe, Post, Query, Req, Res } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post, Query, Req, Res } from '@nestjs/common';
 import { ApiBearerAuth, ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { InstitutCourant } from '../../common/decorators/institut-courant.decorator.js';
@@ -91,6 +91,7 @@ export class PaiementsController {
   }
 
   @Post(':id/valider')
+  @HttpCode(200)
   @Roles('ADMIN_BUDGET')
   @ApiOperation({ summary: 'Valider un paiement en attente (écrit l’entrée dans le journal de caisse)' })
   valider(
@@ -103,6 +104,7 @@ export class PaiementsController {
   }
 
   @Post(':id/annuler')
+  @HttpCode(200)
   @Roles('ADMIN_BUDGET')
   @ApiOperation({ summary: 'Annuler un paiement EN ATTENTE (motif obligatoire)' })
   annuler(
@@ -116,6 +118,7 @@ export class PaiementsController {
   }
 
   @Post(':id/annulation-validee')
+  @HttpCode(200)
   @Roles('SUPER_ADMIN')
   @ApiOperation({ summary: 'Annuler un paiement VALIDÉ (Super Admin seulement) : une ligne inverse est écrite dans le journal' })
   annulerValide(

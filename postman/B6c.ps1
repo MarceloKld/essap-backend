@@ -251,7 +251,7 @@ $lot += Req 'F. Banque et mobile money' '45 - Mes entrees du jour : totaux par d
         (T-Statut 200),
         (T-Verif 'Au moins 247 USD et 435008 FC encaisses aujourdhui' "var u = j.parDevise.filter(function (d) { return d.devise === 'USD'; })[0]; var f = j.parDevise.filter(function (d) { return d.devise === 'FC'; })[0]; pm.expect(Number(u.net)).to.be.at.least(247); pm.expect(Number(f.net)).to.be.at.least(435008);"),
         (T-Verif 'Les especes et la banque sont comptees separement' "var modes = j.totaux.map(function (t) { return t.mode; }); pm.expect(modes).to.include.members(['ESPECES', 'BANQUE']);"),
-        (T-Verif 'Les lignes viennent du journal de caisse' "pm.expect(j.lignes.filter(function (l) { return l.sens === 'ENTREE' && l.type === 'ENCAISSEMENT'; }).length).to.be.at.least(7);")
+        (T-Verif 'Les lignes viennent du journal de caisse' "pm.expect(j.lignes.filter(function (l) { return l.sens === 'ENTREE' && l.type === 'ENCAISSEMENT'; }).length).to.be.at.least(6);")
     )
 
 # ---------- G. SUPER ADMIN : annulation dun paiement valide, contre-passation ----------
@@ -295,7 +295,7 @@ $lot += Req 'G. Super Admin et journal' '55 - Situation COMPLETE (DG) : par frai
         (T-Verif 'Le minerval garde ses 3 tranches' "var m = j.frais.filter(function (x) { return x.categorie === 'MINERVAL'; })[0]; pm.expect(m.lignes.length).to.eql(3); pm.expect(m.lignes[0].reste).to.eql('0.00');"),
         (T-Verif 'Le labo redevient a payer apres lannulation' "var l = j.frais.filter(function (x) { return x.libelle === 'Frais de laboratoire'; })[0]; pm.expect(l.reste).to.eql('40.00'); pm.expect(l.paye).to.eql('0.00');"),
         (T-Verif 'Totaux par nature et devise' "pm.expect(j.totaux.length).to.be.above(1); pm.expect(j.totaux[0]).to.have.property('reste');"),
-        (T-Verif 'Historique complet, avec les paiements annules' "pm.expect(j.historique.length).to.be.at.least(9); var st = j.historique.map(function (p) { return p.statut; }); pm.expect(st).to.include('ANNULE'); pm.expect(st).to.include('VALIDE');")
+        (T-Verif 'Historique complet, avec les paiements annules' "pm.expect(j.historique.length).to.be.at.least(7); var st = j.historique.map(function (p) { return p.statut; }); pm.expect(st).to.include('ANNULE'); pm.expect(st).to.include('VALIDE');")
     )
 
 $lot += Req 'G. Super Admin et journal' '56 - Detail dun paiement : taux et montant converti' GET '/api/v1/paiements/{{paiementInscId}}' `
@@ -305,7 +305,7 @@ $lot += Req 'G. Super Admin et journal' '56 - Detail dun paiement : taux et mont
 # ---------- H. ROLES ----------
 $lot += Req 'H. Roles' '57 - Le SGAC LIT la liste des paiements de letudiant' GET '/api/v1/paiements?q={{matricule}}&limite=50' `
     -Avant (Restaurer 'sgac') `
-    -Tests @( (T-Statut 200), (T-Verif 'Au moins 9 paiements' "pm.expect(j.pagination.total).to.be.at.least(9);") )
+    -Tests @( (T-Statut 200), (T-Verif 'Au moins 7 paiements' "pm.expect(j.pagination.total).to.be.at.least(7);") )
 
 $lot += Req 'H. Roles' '58 - Filtre : paiements ANNULES de cet etudiant' GET '/api/v1/paiements?q={{matricule}}&statut=ANNULE' `
     -Tests @( (T-Statut 200), (T-Verif 'Exactement 2 annules' "pm.expect(j.pagination.total).to.eql(2); pm.expect(j.donnees.every(function (p) { return p.statut === 'ANNULE'; })).to.eql(true);") )

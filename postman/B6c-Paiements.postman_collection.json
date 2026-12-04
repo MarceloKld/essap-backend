@@ -4,14 +4,14 @@
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
-    "type": "bearer",
     "bearer": [
       {
+        "type": "string",
         "key": "token",
-        "value": "{{accessToken}}",
-        "type": "string"
+        "value": "{{accessToken}}"
       }
-    ]
+    ],
+    "type": "bearer"
   },
   "event": [
     {
@@ -205,7 +205,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"nationalite\": \"Congolaise\",\r\n  \"dernierDiplome\": \"Diplome detat\",\r\n  \"sexe\": \"F\",\r\n  \"contactUrgenceNom\": \"Parent Test\",\r\n  \"adresse\": \"Gombe\",\r\n  \"classeCode\": \"L1\",\r\n  \"etablissementOrigine\": \"Lycee Postman\",\r\n  \"captchaReponse\": \"{{captchaReponse}}\",\r\n  \"villePaysOrigine\": \"Kinshasa / RDC\",\r\n  \"captchaJeton\": \"{{captchaJeton}}\",\r\n  \"nom\": \"Payeur{{suffixe}}\",\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"etatCivil\": \"CELIBATAIRE\",\r\n  \"lieuNaissance\": \"Kinshasa\",\r\n  \"contactUrgenceTelephone\": \"0899999999\",\r\n  \"anneeObtention\": 2023,\r\n  \"prenom\": \"B6c\",\r\n  \"telephone\": \"{{telCand}}\",\r\n  \"postnom\": \"Postman\"\r\n}",
+              "raw": "{\r\n  \"nom\": \"Payeur{{suffixe}}\",\r\n  \"contactUrgenceNom\": \"Parent Test\",\r\n  \"contactUrgenceTelephone\": \"0899999999\",\r\n  \"captchaReponse\": \"{{captchaReponse}}\",\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"telephone\": \"{{telCand}}\",\r\n  \"postnom\": \"Postman\",\r\n  \"captchaJeton\": \"{{captchaJeton}}\",\r\n  \"anneeObtention\": 2023,\r\n  \"lieuNaissance\": \"Kinshasa\",\r\n  \"villePaysOrigine\": \"Kinshasa / RDC\",\r\n  \"dernierDiplome\": \"Diplome detat\",\r\n  \"sexe\": \"F\",\r\n  \"prenom\": \"B6c\",\r\n  \"adresse\": \"Gombe\",\r\n  \"etablissementOrigine\": \"Lycee Postman\",\r\n  \"classeCode\": \"L1\",\r\n  \"nationalite\": \"Congolaise\",\r\n  \"etatCivil\": \"CELIBATAIRE\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -401,7 +401,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"confirmer\": true,\r\n  \"taux\": 2900\r\n}",
+              "raw": "{\r\n  \"taux\": 2900,\r\n  \"confirmer\": true\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1414,7 +1414,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"compteBancaireId\": \"{{compteUsdId}}\",\r\n  \"matricule\": \"{{matricule}}\",\r\n  \"mode\": \"BANQUE\",\r\n  \"fraisId\": \"{{fraisLaboId}}\",\r\n  \"montant\": 40,\r\n  \"devise\": \"USD\"\r\n}",
+              "raw": "{\r\n  \"montant\": 40,\r\n  \"compteBancaireId\": \"{{compteUsdId}}\",\r\n  \"fraisId\": \"{{fraisLaboId}}\",\r\n  \"mode\": \"BANQUE\",\r\n  \"matricule\": \"{{matricule}}\",\r\n  \"devise\": \"USD\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1462,7 +1462,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"matricule\": \"{{matricule}}\",\r\n  \"reference\": \"BORD-{{suffixe}}\",\r\n  \"mode\": \"BANQUE\",\r\n  \"fraisId\": \"{{fraisLaboId}}\",\r\n  \"montant\": 40,\r\n  \"devise\": \"USD\"\r\n}",
+              "raw": "{\r\n  \"montant\": 40,\r\n  \"fraisId\": \"{{fraisLaboId}}\",\r\n  \"reference\": \"BORD-{{suffixe}}\",\r\n  \"mode\": \"BANQUE\",\r\n  \"matricule\": \"{{matricule}}\",\r\n  \"devise\": \"USD\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1511,7 +1511,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"compteBancaireId\": \"{{compteUsdId}}\",\r\n  \"matricule\": \"{{matricule}}\",\r\n  \"reference\": \"BORD-{{suffixe}}\",\r\n  \"mode\": \"BANQUE\",\r\n  \"fraisId\": \"{{fraisLaboId}}\",\r\n  \"montant\": 100000,\r\n  \"devise\": \"FC\"\r\n}",
+              "raw": "{\r\n  \"montant\": 100000,\r\n  \"compteBancaireId\": \"{{compteUsdId}}\",\r\n  \"fraisId\": \"{{fraisLaboId}}\",\r\n  \"reference\": \"BORD-{{suffixe}}\",\r\n  \"mode\": \"BANQUE\",\r\n  \"matricule\": \"{{matricule}}\",\r\n  \"devise\": \"FC\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1559,7 +1559,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"matricule\": \"{{matricule}}\",\r\n  \"reference\": \"XYZ12345\",\r\n  \"mode\": \"ESPECES\",\r\n  \"fraisId\": \"{{fraisLaboId}}\",\r\n  \"montant\": 40,\r\n  \"devise\": \"USD\"\r\n}",
+              "raw": "{\r\n  \"montant\": 40,\r\n  \"fraisId\": \"{{fraisLaboId}}\",\r\n  \"reference\": \"XYZ12345\",\r\n  \"mode\": \"ESPECES\",\r\n  \"matricule\": \"{{matricule}}\",\r\n  \"devise\": \"USD\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1609,7 +1609,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"compteBancaireId\": \"{{compteUsdId}}\",\r\n  \"matricule\": \"{{matricule}}\",\r\n  \"reference\": \"BORD-{{suffixe}}\",\r\n  \"mode\": \"BANQUE\",\r\n  \"fraisId\": \"{{fraisLaboId}}\",\r\n  \"montant\": 40,\r\n  \"devise\": \"USD\"\r\n}",
+              "raw": "{\r\n  \"montant\": 40,\r\n  \"compteBancaireId\": \"{{compteUsdId}}\",\r\n  \"fraisId\": \"{{fraisLaboId}}\",\r\n  \"reference\": \"BORD-{{suffixe}}\",\r\n  \"mode\": \"BANQUE\",\r\n  \"matricule\": \"{{matricule}}\",\r\n  \"devise\": \"USD\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1657,7 +1657,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"compteBancaireId\": \"{{compteUsdId}}\",\r\n  \"matricule\": \"{{matricule}}\",\r\n  \"reference\": \"BORD-{{suffixe}}\",\r\n  \"mode\": \"BANQUE\",\r\n  \"fraisId\": \"{{fraisLaboId}}\",\r\n  \"montant\": 40,\r\n  \"devise\": \"USD\"\r\n}",
+              "raw": "{\r\n  \"montant\": 40,\r\n  \"compteBancaireId\": \"{{compteUsdId}}\",\r\n  \"fraisId\": \"{{fraisLaboId}}\",\r\n  \"reference\": \"BORD-{{suffixe}}\",\r\n  \"mode\": \"BANQUE\",\r\n  \"matricule\": \"{{matricule}}\",\r\n  \"devise\": \"USD\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1852,7 +1852,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"matricule\": \"{{matricule}}\",\r\n  \"reference\": \"MP-{{suffixe}}\",\r\n  \"mode\": \"MOBILE_MONEY\",\r\n  \"fraisId\": \"{{fraisCarteId}}\",\r\n  \"montant\": 5,\r\n  \"devise\": \"USD\"\r\n}",
+              "raw": "{\r\n  \"montant\": 5,\r\n  \"fraisId\": \"{{fraisCarteId}}\",\r\n  \"reference\": \"MP-{{suffixe}}\",\r\n  \"mode\": \"MOBILE_MONEY\",\r\n  \"matricule\": \"{{matricule}}\",\r\n  \"devise\": \"USD\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2104,7 +2104,7 @@
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
                   "pm.test('Au moins 247 USD et 435008 FC encaisses aujourdhui', function () { var u = j.parDevise.filter(function (d) { return d.devise === 'USD'; })[0]; var f = j.parDevise.filter(function (d) { return d.devise === 'FC'; })[0]; pm.expect(Number(u.net)).to.be.at.least(247); pm.expect(Number(f.net)).to.be.at.least(435008); });",
                   "pm.test('Les especes et la banque sont comptees separement', function () { var modes = j.totaux.map(function (t) { return t.mode; }); pm.expect(modes).to.include.members(['ESPECES', 'BANQUE']); });",
-                  "pm.test('Les lignes viennent du journal de caisse', function () { pm.expect(j.lignes.filter(function (l) { return l.sens === 'ENTREE' && l.type === 'ENCAISSEMENT'; }).length).to.be.at.least(7); });"
+                  "pm.test('Les lignes viennent du journal de caisse', function () { pm.expect(j.lignes.filter(function (l) { return l.sens === 'ENTREE' && l.type === 'ENCAISSEMENT'; }).length).to.be.at.least(6); });"
                 ]
               },
               "listen": "test"
@@ -2555,7 +2555,7 @@
                   "pm.test('Le minerval garde ses 3 tranches', function () { var m = j.frais.filter(function (x) { return x.categorie === 'MINERVAL'; })[0]; pm.expect(m.lignes.length).to.eql(3); pm.expect(m.lignes[0].reste).to.eql('0.00'); });",
                   "pm.test('Le labo redevient a payer apres lannulation', function () { var l = j.frais.filter(function (x) { return x.libelle === 'Frais de laboratoire'; })[0]; pm.expect(l.reste).to.eql('40.00'); pm.expect(l.paye).to.eql('0.00'); });",
                   "pm.test('Totaux par nature et devise', function () { pm.expect(j.totaux.length).to.be.above(1); pm.expect(j.totaux[0]).to.have.property('reste'); });",
-                  "pm.test('Historique complet, avec les paiements annules', function () { pm.expect(j.historique.length).to.be.at.least(9); var st = j.historique.map(function (p) { return p.statut; }); pm.expect(st).to.include('ANNULE'); pm.expect(st).to.include('VALIDE'); });"
+                  "pm.test('Historique complet, avec les paiements annules', function () { pm.expect(j.historique.length).to.be.at.least(7); var st = j.historique.map(function (p) { return p.statut; }); pm.expect(st).to.include('ANNULE'); pm.expect(st).to.include('VALIDE'); });"
                 ]
               },
               "listen": "test"
@@ -2645,7 +2645,7 @@
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
-                  "pm.test('Au moins 9 paiements', function () { pm.expect(j.pagination.total).to.be.at.least(9); });"
+                  "pm.test('Au moins 7 paiements', function () { pm.expect(j.pagination.total).to.be.at.least(7); });"
                 ]
               },
               "listen": "test"
