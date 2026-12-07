@@ -65,3 +65,5 @@ src/generated
 postman/fichiers-test/trop-gros.png
 
 fiche-*.pdf
+
+postman/sorties/

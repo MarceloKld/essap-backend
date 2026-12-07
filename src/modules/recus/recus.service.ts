@@ -100,6 +100,9 @@ export class RecusService {
       return typeof v === 'string' && v.trim() !== '' ? v : null;
     };
 
+    // Le nom de l'Administrateur du Budget qui encaisse est gardé dans l'instantané.
+    const caissier = await tx.utilisateur.findFirst({ where: { id: e.acteurId }, select: { nom: true, postnom: true, prenom: true } });
+
     // Numéro : R-<préfixe de l'institut><année sur 2 chiffres>-<compteur sur 6 chiffres>.
     // Le préfixe est celui des matricules de l'institut (les lettres du début du matricule).
     const maintenant = new Date();
@@ -148,6 +151,7 @@ export class RecusService {
         detteAcademique: e.resume.detteAcademique.map((d) => ({ devise: d.devise, montant: centimesVersTexte(d.centimes) })),
         retardAcademique: e.resume.retardAcademique.map((d) => ({ devise: d.devise, montant: centimesVersTexte(d.centimes) })),
       },
+      caissier: caissier ? { nom: nomComplet(caissier) } : null,
       emisPar: e.acteurId,
     };
 
