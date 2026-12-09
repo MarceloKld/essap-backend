@@ -1,0 +1,2974 @@
+{
+  "info": {
+    "name": "ESSAP - Tests B6e-1 (depenses, validation, journal de caisse)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "value": "{{accessToken}}",
+        "key": "token",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "exec": [
+          "// À coller dans : collection > Scripts > Pre-request",
+          "// Avant CHAQUE requête : rafraîchit le jeton d'accès s'il est expiré (ou proche de l'être).",
+          "var sansJeton = ['/auth/connexion', '/auth/connexion-etudiant', '/auth/rafraichir', '/auth/deconnexion', '/sante'];",
+          "var chemin = pm.request.url.getPath();",
+          "var ignorer = sansJeton.some(function (c) { return chemin.endsWith(c); }) || chemin.indexOf('/public/') !== -1;",
+          "var expire = Number(pm.environment.get('accessExpireAt') || 0);",
+          "",
+          "if (!ignorer && Date.now() > expire - 30000) {",
+          "  pm.sendRequest({ url: pm.environment.get('baseUrl') + '/api/v1/auth/rafraichir', method: 'POST' }, function (err, res) {",
+          "    if (!err && res.code === 200) {",
+          "      var j = res.json();",
+          "      pm.environment.set('accessToken', j.jetonAcces);",
+          "      pm.environment.set('accessExpireAt', String(Date.now() + j.expireDansSecondes * 1000));",
+          "    }",
+          "  });",
+          "}"
+        ],
+        "type": "text/javascript"
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "exec": [
+          "// À coller dans : collection > Scripts > Post-response",
+          "// Après CHAQUE requête : si la réponse contient un jeton d'accès, on le range dans l'environnement.",
+          "if (pm.response.code === 200) {",
+          "  try {",
+          "    var j = pm.response.json();",
+          "    if (j && j.jetonAcces) {",
+          "      pm.environment.set('accessToken', j.jetonAcces);",
+          "      pm.environment.set('accessExpireAt', String(Date.now() + j.expireDansSecondes * 1000));",
+          "    }",
+          "  } catch (e) { /* la réponse n'est pas du JSON : on ignore */ }",
+          "}"
+        ],
+        "type": "text/javascript"
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "A. Preparation",
+      "item": [
+        {
+          "name": "01 - Connexion budget.demo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('budgetToken', j.jetonAcces); pm.environment.set('budgetExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"motDePasse\": \"Essap@Dev2026\",\r\n  \"identifiant\": \"budget.demo\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "02 - Les categories par defaut",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.environment.set('suffixe', String(Date.now()).slice(-8));"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Neuf categories au moins, dont Fournitures, Salaires, Loyer', function () { var l = j.map(function (c) { return c.libelle; }); pm.expect(j.length).to.be.at.least(9); pm.expect(l).to.include.members(['Fournitures', 'Salaires et primes', 'Loyer et charges', 'Autres']); });",
+                  "if (j) { var f = j.filter(function (c) { return c.libelle === 'Fournitures'; })[0]; var l = j.filter(function (c) { return c.libelle === 'Loyer et charges'; })[0]; var a = j.filter(function (c) { return c.libelle === 'Autres'; })[0]; pm.environment.set('catFournituresId', String(f.id)); pm.environment.set('catLoyerId', String(l.id)); pm.environment.set('catAutresId', String(a.id)); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses",
+                "categories"
+              ]
+            }
+          }
+        },
+        {
+          "name": "03 - Un compte bancaire en USD",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('compteUsdId', j.donnees[0].id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/comptes-bancaires?devise=USD&actif=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "comptes-bancaires"
+              ],
+              "query": [
+                {
+                  "value": "USD",
+                  "key": "devise"
+                },
+                {
+                  "value": "true",
+                  "key": "actif"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "04 - Un compte bancaire en FC",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('compteFcId', j.donnees[0].id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/comptes-bancaires?devise=FC&actif=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "comptes-bancaires"
+              ],
+              "query": [
+                {
+                  "value": "FC",
+                  "key": "devise"
+                },
+                {
+                  "value": "true",
+                  "key": "actif"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "B. Enregistrer une depense",
+      "item": [
+        {
+          "name": "05 - Fournitures : 120 USD en especes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('En attente, 120.00 USD, categorie Fournitures', function () { pm.expect(j.statut).to.eql('EN_ATTENTE'); pm.expect(j.montant).to.eql('120.00'); pm.expect(j.devise).to.eql('USD'); pm.expect(j.categorie.libelle).to.eql('Fournitures'); pm.expect(j.dejaEnregistree).to.eql(false); });",
+                  "pm.test('Pas encore validee, pas de compte', function () { pm.expect(j.valideLe).to.eql(null); pm.expect(j.compteBancaire).to.eql(null); });",
+                  "if (j) { pm.environment.set('depenseId', String(j.id)); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "d1-{{suffixe}}",
+                "key": "Idempotency-Key"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"libelle\": \"Ramettes papier A4\",\r\n  \"montant\": 120,\r\n  \"reference\": \"FACT-{{suffixe}}\",\r\n  \"mode\": \"ESPECES\",\r\n  \"beneficiaire\": \"Papeterie Centrale\",\r\n  \"devise\": \"USD\",\r\n  \"categorieId\": \"{{catFournituresId}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "06 - Double-clic (meme envoi) : 200, meme depense",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Meme depense', function () { pm.expect(j.id).to.eql(pm.environment.get('depenseId')); pm.expect(j.dejaEnregistree).to.eql(true); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "d1-{{suffixe}}",
+                "key": "Idempotency-Key"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"libelle\": \"Ramettes papier A4\",\r\n  \"montant\": 120,\r\n  \"reference\": \"FACT-{{suffixe}}\",\r\n  \"mode\": \"ESPECES\",\r\n  \"beneficiaire\": \"Papeterie Centrale\",\r\n  \"devise\": \"USD\",\r\n  \"categorieId\": \"{{catFournituresId}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "07 - Meme cle pour une AUTRE demande = 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 409', function () { pm.response.to.have.status(409); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "d1-{{suffixe}}",
+                "key": "Idempotency-Key"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"beneficiaire\": \"Papeterie Centrale\",\r\n  \"reference\": \"FACT-{{suffixe}}\",\r\n  \"categorieId\": \"{{catFournituresId}}\",\r\n  \"libelle\": \"Ramettes papier A4\",\r\n  \"mode\": \"ESPECES\",\r\n  \"montant\": 121,\r\n  \"devise\": \"USD\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "08 - Meme facture, meme beneficiaire, autre cle = 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 409', function () { pm.response.to.have.status(409); });",
+                  "pm.test('Message : reference', function () { pm.expect(j.message).to.include('référence'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "d2-{{suffixe}}",
+                "key": "Idempotency-Key"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"libelle\": \"Ramettes papier A4\",\r\n  \"montant\": 120,\r\n  \"reference\": \"FACT-{{suffixe}}\",\r\n  \"mode\": \"ESPECES\",\r\n  \"beneficiaire\": \"Papeterie Centrale\",\r\n  \"devise\": \"USD\",\r\n  \"categorieId\": \"{{catFournituresId}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "09 - Sans Idempotency-Key = 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('Message : Idempotency-Key', function () { pm.expect(j.message).to.include('Idempotency-Key'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"beneficiaire\": \"Papeterie Centrale\",\r\n  \"reference\": \"FACT-{{suffixe}}\",\r\n  \"categorieId\": \"{{catFournituresId}}\",\r\n  \"libelle\": \"Ramettes papier A4\",\r\n  \"mode\": \"ESPECES\",\r\n  \"montant\": 121,\r\n  \"devise\": \"USD\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "10 - Montant negatif = 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "d3-{{suffixe}}",
+                "key": "Idempotency-Key"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"beneficiaire\": \"Papeterie Centrale\",\r\n  \"reference\": \"NEG-{{suffixe}}\",\r\n  \"categorieId\": \"{{catFournituresId}}\",\r\n  \"libelle\": \"Ramettes papier A4\",\r\n  \"mode\": \"ESPECES\",\r\n  \"montant\": -5,\r\n  \"devise\": \"USD\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "11 - Trois decimales = 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "d4-{{suffixe}}",
+                "key": "Idempotency-Key"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"beneficiaire\": \"Papeterie Centrale\",\r\n  \"reference\": \"DEC-{{suffixe}}\",\r\n  \"categorieId\": \"{{catFournituresId}}\",\r\n  \"libelle\": \"Ramettes papier A4\",\r\n  \"mode\": \"ESPECES\",\r\n  \"montant\": 10.123,\r\n  \"devise\": \"USD\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "12 - Devise EUR = 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "d5-{{suffixe}}",
+                "key": "Idempotency-Key"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"beneficiaire\": \"Papeterie Centrale\",\r\n  \"reference\": \"EUR-{{suffixe}}\",\r\n  \"categorieId\": \"{{catFournituresId}}\",\r\n  \"libelle\": \"Ramettes papier A4\",\r\n  \"mode\": \"ESPECES\",\r\n  \"montant\": 120,\r\n  \"devise\": \"EUR\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "13 - Date dans le futur = 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "d6-{{suffixe}}",
+                "key": "Idempotency-Key"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateDepense\": \"2099-01-01\",\r\n  \"beneficiaire\": \"Papeterie Centrale\",\r\n  \"reference\": \"FUT-{{suffixe}}\",\r\n  \"categorieId\": \"{{catFournituresId}}\",\r\n  \"libelle\": \"Ramettes papier A4\",\r\n  \"mode\": \"ESPECES\",\r\n  \"montant\": 120,\r\n  \"devise\": \"USD\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "14 - Categorie inconnue = 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "d7-{{suffixe}}",
+                "key": "Idempotency-Key"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"beneficiaire\": \"Papeterie Centrale\",\r\n  \"reference\": \"CAT-{{suffixe}}\",\r\n  \"categorieId\": 999999,\r\n  \"libelle\": \"Ramettes papier A4\",\r\n  \"mode\": \"ESPECES\",\r\n  \"montant\": 120,\r\n  \"devise\": \"USD\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "15 - Banque sans compte = 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "d8-{{suffixe}}",
+                "key": "Idempotency-Key"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"beneficiaire\": \"Papeterie Centrale\",\r\n  \"reference\": \"BQ1-{{suffixe}}\",\r\n  \"categorieId\": \"{{catFournituresId}}\",\r\n  \"libelle\": \"Ramettes papier A4\",\r\n  \"mode\": \"BANQUE\",\r\n  \"montant\": 120,\r\n  \"devise\": \"USD\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "16 - Especes avec un compte bancaire = 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "d9-{{suffixe}}",
+                "key": "Idempotency-Key"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"beneficiaire\": \"Papeterie Centrale\",\r\n  \"compteBancaireId\": \"{{compteUsdId}}\",\r\n  \"reference\": \"EC1-{{suffixe}}\",\r\n  \"categorieId\": \"{{catFournituresId}}\",\r\n  \"libelle\": \"Ramettes papier A4\",\r\n  \"mode\": \"ESPECES\",\r\n  \"montant\": 120,\r\n  \"devise\": \"USD\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "17 - Compte en FC pour une depense en USD = 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('Message : devise', function () { pm.expect(j.message).to.include('devise'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "d10-{{suffixe}}",
+                "key": "Idempotency-Key"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"beneficiaire\": \"Papeterie Centrale\",\r\n  \"compteBancaireId\": \"{{compteFcId}}\",\r\n  \"reference\": \"BQ2-{{suffixe}}\",\r\n  \"categorieId\": \"{{catFournituresId}}\",\r\n  \"libelle\": \"Ramettes papier A4\",\r\n  \"mode\": \"BANQUE\",\r\n  \"montant\": 120,\r\n  \"devise\": \"USD\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "18 - Mobile money sans reference = 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "d11-{{suffixe}}",
+                "key": "Idempotency-Key"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"beneficiaire\": \"Papeterie Centrale\",\r\n  \"categorieId\": \"{{catFournituresId}}\",\r\n  \"libelle\": \"Ramettes papier A4\",\r\n  \"mode\": \"MOBILE_MONEY\",\r\n  \"montant\": 120,\r\n  \"devise\": \"USD\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "19 - Depense en FC par mobile money",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('500000.00 FC, mobile money', function () { pm.expect(j.montant).to.eql('500000.00'); pm.expect(j.devise).to.eql('FC'); pm.expect(j.mode).to.eql('MOBILE_MONEY'); });",
+                  "if (j) { pm.environment.set('depenseFcId', String(j.id)); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "d12-{{suffixe}}",
+                "key": "Idempotency-Key"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"beneficiaire\": \"Transport Express\",\r\n  \"reference\": \"OM-{{suffixe}}\",\r\n  \"categorieId\": \"{{catAutresId}}\",\r\n  \"libelle\": \"Deplacement fournisseur\",\r\n  \"mode\": \"MOBILE_MONEY\",\r\n  \"montant\": 500000,\r\n  \"devise\": \"FC\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "20 - Loyer de 300 USD par banque : compte masque",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Compte bancaire avec numero masque', function () { pm.expect(j.compteBancaire.numero).to.match(/^[*]{4}/); pm.expect(j.mode).to.eql('BANQUE'); });",
+                  "if (j) { pm.environment.set('depenseBanqueId', String(j.id)); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "d13-{{suffixe}}",
+                "key": "Idempotency-Key"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"beneficiaire\": \"Bailleur Immo\",\r\n  \"compteBancaireId\": \"{{compteUsdId}}\",\r\n  \"reference\": \"VIR-{{suffixe}}\",\r\n  \"categorieId\": \"{{catLoyerId}}\",\r\n  \"libelle\": \"Loyer de decembre\",\r\n  \"mode\": \"BANQUE\",\r\n  \"montant\": 300,\r\n  \"devise\": \"USD\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "21 - Petite depense de 10 USD sans piece",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Sans reference', function () { pm.expect(j.reference).to.eql(null); });",
+                  "if (j) { pm.environment.set('depensePetiteId', String(j.id)); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "d14-{{suffixe}}",
+                "key": "Idempotency-Key"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"beneficiaire\": \"Petite caisse\",\r\n  \"categorieId\": \"{{catAutresId}}\",\r\n  \"libelle\": \"Divers\",\r\n  \"mode\": \"ESPECES\",\r\n  \"montant\": 10,\r\n  \"devise\": \"USD\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "C. Vue du Budget",
+      "item": [
+        {
+          "name": "22 - Mes depenses : les 4 sont en attente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Au moins 4 en attente, toutes dans la liste du jour', function () { pm.expect(j.enAttente.length).to.be.at.least(4); var ids = j.duJour.map(function (d) { return d.id; }); pm.expect(ids).to.include.members([pm.environment.get('depenseId'), pm.environment.get('depenseFcId'), pm.environment.get('depenseBanqueId')]); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses/mes-depenses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses",
+                "mes-depenses"
+              ]
+            }
+          }
+        },
+        {
+          "name": "23 - Le Budget ne peut PAS valider = 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses/{{depenseId}}/valider",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses",
+                "{{depenseId}}",
+                "valider"
+              ]
+            }
+          }
+        },
+        {
+          "name": "24 - Le Budget ne voit PAS la liste generale = 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses"
+              ]
+            }
+          }
+        },
+        {
+          "name": "25 - Le Budget ne cree PAS de categorie = 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses",
+                "categories"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"libelle\": \"Pirate\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "26 - Annuler avec un motif trop court = 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses/{{depensePetiteId}}/annuler",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses",
+                "{{depensePetiteId}}",
+                "annuler"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"motif\": \"court\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "27 - Annuler SA depense en attente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Annulee, motif conserve', function () { pm.expect(j.statut).to.eql('ANNULEE'); pm.expect(j.motifAnnulation).to.include('double'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses/{{depensePetiteId}}/annuler",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses",
+                "{{depensePetiteId}}",
+                "annuler"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"motif\": \"Saisie en double par erreur\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "28 - Annuler une seconde fois = 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 409', function () { pm.response.to.have.status(409); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses/{{depensePetiteId}}/annuler",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses",
+                "{{depensePetiteId}}",
+                "annuler"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"motif\": \"Saisie en double par erreur\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "D. Validation par le DG",
+      "item": [
+        {
+          "name": "29 - Connexion dg.demo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('dgToken', j.jetonAcces); pm.environment.set('dgExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"motDePasse\": \"Essap@Dev2026\",\r\n  \"identifiant\": \"dg.demo\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "30 - Identifiant de lInstitut DEMO-LOCAL",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('institutDemoId', String(j.donnees[0].id)); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/instituts?q=DEMO-LOCAL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "instituts"
+              ],
+              "query": [
+                {
+                  "value": "DEMO-LOCAL",
+                  "key": "q"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "31 - Le badge : depenses en attente, par devise",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Au moins 3 en attente, USD et FC separes', function () { pm.expect(j.enAttente).to.be.at.least(3); var d = j.parDevise.map(function (x) { return x.devise; }); pm.expect(d).to.include.members(['USD', 'FC']); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses/resume",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses",
+                "resume"
+              ]
+            }
+          }
+        },
+        {
+          "name": "32 - Retrouver la depense par sa facture",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Exactement une', function () { pm.expect(j.pagination.total).to.eql(1); pm.expect(j.donnees[0].id).to.eql(pm.environment.get('depenseId')); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses?statut=EN_ATTENTE&q=FACT-{{suffixe}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses"
+              ],
+              "query": [
+                {
+                  "value": "EN_ATTENTE",
+                  "key": "statut"
+                },
+                {
+                  "value": "FACT-{{suffixe}}",
+                  "key": "q"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "33 - Detail dune depense",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Beneficiaire et piece', function () { pm.expect(j.beneficiaire).to.eql('Papeterie Centrale'); pm.expect(j.reference).to.eql('FACT-' + pm.environment.get('suffixe')); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses/{{depenseId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses",
+                "{{depenseId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "34 - Valider la depense",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Validee, par un identifiant', function () { pm.expect(j.statut).to.eql('VALIDEE'); pm.expect(j.validePar).to.be.a('string'); pm.expect(j.valideLe).to.be.a('string'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses/{{depenseId}}/valider",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses",
+                "{{depenseId}}",
+                "valider"
+              ]
+            }
+          }
+        },
+        {
+          "name": "35 - Le journal de caisse contient la SORTIE",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Une ligne DEPENSE de 120.00 USD en especes, en SORTIE', function () { var l = j.lignes.filter(function (x) { return x.type === 'DEPENSE' && x.montant === '120.00' && x.devise === 'USD' && x.mode === 'ESPECES'; }); pm.expect(l.length).to.be.at.least(1); pm.expect(l[0].sens).to.eql('SORTIE'); pm.expect(l[0].paiement).to.eql(null); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/paiements/journal-du-jour",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements",
+                "journal-du-jour"
+              ]
+            }
+          }
+        },
+        {
+          "name": "36 - Valider une seconde fois = 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 409', function () { pm.response.to.have.status(409); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses/{{depenseId}}/valider",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses",
+                "{{depenseId}}",
+                "valider"
+              ]
+            }
+          }
+        },
+        {
+          "name": "37 - Refuser avec un motif trop court = 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses/{{depenseFcId}}/refuser",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses",
+                "{{depenseFcId}}",
+                "refuser"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"motif\": \"non\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "38 - Refuser avec un motif",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Refusee, motif conserve', function () { pm.expect(j.statut).to.eql('REFUSEE'); pm.expect(j.motifRefus).to.include('non autorise'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses/{{depenseFcId}}/refuser",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses",
+                "{{depenseFcId}}",
+                "refuser"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"motif\": \"Deplacement non autorise par la direction\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "39 - Refuser une seconde fois = 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 409', function () { pm.response.to.have.status(409); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses/{{depenseFcId}}/refuser",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses",
+                "{{depenseFcId}}",
+                "refuser"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"motif\": \"Deplacement non autorise par la direction\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "40 - Valider une depense refusee = 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 409', function () { pm.response.to.have.status(409); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses/{{depenseFcId}}/valider",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses",
+                "{{depenseFcId}}",
+                "valider"
+              ]
+            }
+          }
+        },
+        {
+          "name": "41 - Valider le loyer (banque)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Validee', function () { pm.expect(j.statut).to.eql('VALIDEE'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses/{{depenseBanqueId}}/valider",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses",
+                "{{depenseBanqueId}}",
+                "valider"
+              ]
+            }
+          }
+        },
+        {
+          "name": "42 - Le DG na pas la route du Super Admin = 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses/{{depenseBanqueId}}/annulation-validee",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses",
+                "{{depenseBanqueId}}",
+                "annulation-validee"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"motif\": \"Tentative dannulation par le DG\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "E. Annulation par le Super Admin",
+      "item": [
+        {
+          "name": "43 - Connexion superadmin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('saToken', j.jetonAcces); pm.environment.set('saExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"motDePasse\": \"Essap@Dev2026\",\r\n  \"identifiant\": \"superadmin\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "44 - Annuler le loyer VALIDE (ligne inverse)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Annulee', function () { pm.expect(j.statut).to.eql('ANNULEE'); pm.expect(j.annulePar).to.be.a('string'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses/{{depenseBanqueId}}/annulation-validee",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses",
+                "{{depenseBanqueId}}",
+                "annulation-validee"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"motif\": \"Loyer paye deux fois, erreur de saisie\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "45 - Annuler une seconde fois = 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 409', function () { pm.response.to.have.status(409); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses/{{depenseBanqueId}}/annulation-validee",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses",
+                "{{depenseBanqueId}}",
+                "annulation-validee"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"motif\": \"Loyer paye deux fois, erreur de saisie\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "46 - Cette route ne sapplique pas a une depense refusee = 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 409', function () { pm.response.to.have.status(409); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses/{{depenseFcId}}/annulation-validee",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses",
+                "{{depenseFcId}}",
+                "annulation-validee"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"motif\": \"Tentative sur une depense refusee\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "47 - Le journal contient la ligne INVERSE (entree)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('dgToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('dgExpire'));"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Une ENTREE ANNULATION_DEPENSE de 300.00 USD par banque', function () { var l = j.lignes.filter(function (x) { return x.type === 'ANNULATION_DEPENSE' && x.montant === '300.00' && x.mode === 'BANQUE'; }); pm.expect(l.length).to.be.at.least(1); pm.expect(l[0].sens).to.eql('ENTREE'); });",
+                  "pm.test('La sortie du loyer, elle, est toujours la', function () { var s = j.lignes.filter(function (x) { return x.type === 'DEPENSE' && x.montant === '300.00' && x.mode === 'BANQUE'; }); pm.expect(s.length).to.be.at.least(1); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/paiements/journal-du-jour",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements",
+                "journal-du-jour"
+              ]
+            }
+          }
+        },
+        {
+          "name": "48 - Le Budget ne peut pas annuler une depense VALIDEE = 409",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('budgetToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('budgetExpire'));"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 409', function () { pm.response.to.have.status(409); });",
+                  "pm.test('Renvoie vers le Super Admin', function () { pm.expect(j.message).to.include('Super Admin'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses/{{depenseId}}/annuler",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses",
+                "{{depenseId}}",
+                "annuler"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"motif\": \"Tentative dannulation par le Budget\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "F. Categories",
+      "item": [
+        {
+          "name": "49 - Le DG ajoute une categorie",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('dgToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('dgExpire'));"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Active', function () { pm.expect(j.actif).to.eql(true); });",
+                  "if (j) { pm.environment.set('catTestId', String(j.id)); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses",
+                "categories"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"libelle\": \"Categorie test {{suffixe}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "50 - Meme categorie = 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 409', function () { pm.response.to.have.status(409); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses",
+                "categories"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"libelle\": \"Categorie test {{suffixe}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "51 - Desactiver la categorie",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Inactive', function () { pm.expect(j.actif).to.eql(false); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses/categories/{{catTestId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses",
+                "categories",
+                "{{catTestId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"actif\": false\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "52 - Une depense dans une categorie desactivee = 400",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('budgetToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('budgetExpire'));"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "d15-{{suffixe}}",
+                "key": "Idempotency-Key"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"beneficiaire\": \"Papeterie Centrale\",\r\n  \"reference\": \"INA-{{suffixe}}\",\r\n  \"categorieId\": \"{{catTestId}}\",\r\n  \"libelle\": \"Ramettes papier A4\",\r\n  \"mode\": \"ESPECES\",\r\n  \"montant\": 120,\r\n  \"devise\": \"USD\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "G. Le SGAC consulte",
+      "item": [
+        {
+          "name": "53 - Connexion sgac.demo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('sgacToken', j.jetonAcces); pm.environment.set('sgacExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"motDePasse\": \"Essap@Dev2026\",\r\n  \"identifiant\": \"sgac.demo\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "54 - Le SGAC lit la liste",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Pagination', function () { pm.expect(j.donnees.length).to.be.at.most(5); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses?limite=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses"
+              ],
+              "query": [
+                {
+                  "value": "5",
+                  "key": "limite"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "55 - Le SGAC lit le detail",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Validee', function () { pm.expect(j.statut).to.eql('VALIDEE'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses/{{depenseId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses",
+                "{{depenseId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "56 - Le SGAC ne cree PAS de categorie = 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses",
+                "categories"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"libelle\": \"Pirate\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "57 - Le SGAC ne cree PAS de depense = 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "d16-{{suffixe}}",
+                "key": "Idempotency-Key"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"beneficiaire\": \"Papeterie Centrale\",\r\n  \"reference\": \"FACT-{{suffixe}}\",\r\n  \"categorieId\": \"{{catFournituresId}}\",\r\n  \"libelle\": \"Ramettes papier A4\",\r\n  \"mode\": \"ESPECES\",\r\n  \"montant\": 121,\r\n  \"devise\": \"USD\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "58 - Le SGAC ne valide PAS = 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses/{{depenseFcId}}/valider",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses",
+                "{{depenseFcId}}",
+                "valider"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "H. Isolation",
+      "item": [
+        {
+          "name": "59 - Connexion sgac.demob",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('demobSgacToken', j.jetonAcces); pm.environment.set('demobSgacExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"motDePasse\": \"Essap@Dev2026\",\r\n  \"identifiant\": \"sgac.demob\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "60 - Une depense dun autre institut = 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses/{{depenseId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses",
+                "{{depenseId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "61 - Sa liste ne contient rien de DEMO-LOCAL",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Aucun resultat', function () { pm.expect(j.pagination.total).to.eql(0); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses?q=FACT-{{suffixe}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses"
+              ],
+              "query": [
+                {
+                  "value": "FACT-{{suffixe}}",
+                  "key": "q"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "62 - Identifiant de lInstitut DEMO-B (DG)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('dgToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('dgExpire'));"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('institutBId', String(j.donnees[0].id)); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/instituts?q=DEMO-B",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "instituts"
+              ],
+              "query": [
+                {
+                  "value": "DEMO-B",
+                  "key": "q"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "63 - Le DG, en choisissant DEMO-B, ne valide pas une depense de DEMO-LOCAL = 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "{{institutBId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses/{{depenseId}}/valider",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses",
+                "{{depenseId}}",
+                "valider"
+              ]
+            }
+          }
+        },
+        {
+          "name": "64 - SANS jeton = 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 401', function () { pm.response.to.have.status(401); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

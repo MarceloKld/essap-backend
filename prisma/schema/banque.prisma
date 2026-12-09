@@ -25,5 +25,6 @@ model CompteBancaire {
 
   @@unique([institutId, banque, numeroCompte])
   @@index([institutId, actif])
+  depenses Depense[]
   @@map("comptes_bancaires")
 }

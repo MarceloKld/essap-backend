@@ -5,7 +5,9 @@ $script:IndexProteges = @(
   'uq_annee_active_par_institut',
   'uq_mouvement_par_paiement_et_type',
   'uq_paiement_reference_par_mode',
-  'uq_recu_valide_par_paiement'
+  'uq_recu_valide_par_paiement',
+  'uq_mouvement_par_depense_et_type',
+  'uq_depense_reference_par_beneficiaire'
 )
 
 function Nouvelle-Migration([string]$Nom, [string]$SqlAjoute = '') {

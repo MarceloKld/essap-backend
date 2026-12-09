@@ -1,0 +1,68 @@
+// ============================================================
+//  DÉPENSES : les sorties d'argent (étape B6e)
+// ============================================================
+// Cycle : l'Administrateur du Budget ENREGISTRE (EN_ATTENTE) -> le DG VALIDE (la SORTIE est écrite dans le
+// journal de caisse) ou REFUSE. Une dépense validée ne s'annule que par le Super Admin (ligne inverse).
+
+enum StatutDepense {
+  EN_ATTENTE
+  VALIDEE
+  REFUSEE
+  ANNULEE
+
+  @@map("statut_depense")
+}
+
+// Catégories propres à chaque institut (9 par défaut, créées au premier accès ; le DG en ajoute).
+model CategorieDepense {
+  id         Int      @id @default(autoincrement())
+  institutId Int      @map("institut_id")
+  libelle    String   @db.VarChar(100)
+  actif      Boolean  @default(true)
+  creeLe     DateTime @default(now()) @map("cree_le") @db.Timestamptz(3)
+
+  institut Institut  @relation(fields: [institutId], references: [id])
+  depenses Depense[]
+
+  @@unique([institutId, libelle])
+  @@map("categories_depense")
+}
+
+model Depense {
+  id               String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institutId       Int           @map("institut_id")
+  anneeId          Int?          @map("annee_id") // l'année active au moment de l'enregistrement
+  categorieId      Int           @map("categorie_id")
+  libelle          String        @db.VarChar(200) // l'objet de la dépense
+  beneficiaire     String        @db.VarChar(150)
+  montant          Decimal       @db.Decimal(14, 2)
+  devise           Devise
+  mode             ModePaiement
+  compteBancaireId String?       @map("compte_bancaire_id") @db.Uuid
+  reference        String?       @db.VarChar(80) // n° de facture, de pièce ou de transaction
+  dateDepense      DateTime      @map("date_depense") @db.Date
+  statut           StatutDepense @default(EN_ATTENTE)
+  cleIdempotence   String?       @map("cle_idempotence") @db.VarChar(64)
+  valideLe         DateTime?     @map("valide_le") @db.Timestamptz(3)
+  validePar        String?       @map("valide_par") @db.Uuid
+  refuseLe         DateTime?     @map("refuse_le") @db.Timestamptz(3)
+  refusePar        String?       @map("refuse_par") @db.Uuid
+  motifRefus       String?       @map("motif_refus") @db.VarChar(500)
+  annuleLe         DateTime?     @map("annule_le") @db.Timestamptz(3)
+  annulePar        String?       @map("annule_par") @db.Uuid
+  motifAnnulation  String?       @map("motif_annulation") @db.VarChar(500)
+  creePar          String?       @map("cree_par") @db.Uuid
+  creeLe           DateTime      @default(now()) @map("cree_le") @db.Timestamptz(3)
+  modifieLe        DateTime      @updatedAt @map("modifie_le") @db.Timestamptz(3)
+
+  institut       Institut          @relation(fields: [institutId], references: [id])
+  annee          AnneeScolaire?    @relation(fields: [anneeId], references: [id])
+  categorie      CategorieDepense  @relation(fields: [categorieId], references: [id])
+  compteBancaire CompteBancaire?   @relation(fields: [compteBancaireId], references: [id])
+  mouvements     MouvementCaisse[]
+
+  @@unique([institutId, cleIdempotence])
+  @@index([institutId, statut, dateDepense])
+  @@index([institutId, categorieId])
+  @@map("depenses")
+}

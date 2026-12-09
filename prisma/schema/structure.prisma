@@ -44,6 +44,8 @@ model Institut {
   mouvementsCaisse MouvementCaisse[]
 
   sequencesRecu SequenceRecu[]
+  categoriesDepense CategorieDepense[]
+  depenses Depense[]
 
   @@map("instituts")
 }
@@ -85,6 +87,7 @@ model AnneeScolaire {
 
   @@unique([institutId, libelle])
   demandesAnnee DemandeInscription[]
+  depenses Depense[]
 
   @@map("annees_scolaires")
 }

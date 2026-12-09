@@ -17,6 +17,7 @@ enum TypeMouvement {
   ENCAISSEMENT            // paiement validé
   ANNULATION_ENCAISSEMENT // contre-passation d'un paiement annulé
   DEPENSE                 // sortie d'argent (étape B6e)
+  ANNULATION_DEPENSE      // contre-passation d'une dépense annulée (ENTRÉE)
 
   @@map("type_mouvement")
 }
@@ -44,5 +45,8 @@ model MouvementCaisse {
   @@index([institutId, operationLe])
   @@index([institutId, devise, mode])
   @@index([paiementId])
+  depenseId String? @map("depense_id") @db.Uuid
+  depense Depense? @relation(fields: [depenseId], references: [id])
+  @@index([depenseId])
   @@map("mouvements_caisse")
 }
