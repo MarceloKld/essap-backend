@@ -18,6 +18,7 @@ export interface DonneesPdfRecu {
   contenu: SnapshotRecu;
   caissier: string | null;
   logo: Buffer | null; // PNG
+  photo: Buffer | null; // JPEG : la photo de l'étudiant, pour que le surveillant vérifie son identité
 }
 
 const BLEU = '#1F3A5F';
@@ -83,6 +84,21 @@ function filigrane(doc: Doc, texte: string, couleur: string, taille: number, lar
 // ---------------------------------------------------------------------------------------
 //  A4
 // ---------------------------------------------------------------------------------------
+/** Photo de l'étudiant (carrée), ou un cadre « Photo non disponible » : le surveillant sait alors qu'il doit vérifier autrement. */
+function cadrePhoto(doc: Doc, photo: Buffer | null, x: number, y: number, taille: number, corps: number): void {
+  if (photo) {
+    try {
+      doc.image(photo, x, y, { fit: [taille, taille], align: 'center', valign: 'center' });
+      doc.save().rect(x, y, taille, taille).lineWidth(0.8).stroke(GRIS).restore();
+      return;
+    } catch {
+      /* photo illisible : on affiche le cadre vide */
+    }
+  }
+  doc.save().rect(x, y, taille, taille).lineWidth(0.6).dash(2, { space: 2 }).stroke(GRIS).restore();
+  doc.font('Helvetica').fontSize(corps).fillColor(GRIS).text('Photo non disponible', x + 3, y + taille / 2 - corps, { width: taille - 6, align: 'center' });
+}
+
 function dessinerA4(doc: Doc, d: DonneesPdfRecu): void {
   const c = d.contenu;
   const LARGEUR_PAGE = 595.28;
@@ -141,20 +157,24 @@ function dessinerA4(doc: Doc, d: DonneesPdfRecu): void {
     doc.save().moveTo(M, y).lineTo(M + W, y).lineWidth(0.7).stroke(BLEU).restore();
     y += 7;
   };
-  const rangee = (g: string, v: string, gras = false): void => {
+  const rangee = (g: string, v: string, gras = false, largeur = W - 160): void => {
     doc.font('Helvetica').fontSize(9.5).fillColor(GRIS).text(g, M, y, { width: 150 });
     doc.font(gras ? 'Helvetica-Bold' : 'Helvetica').fontSize(10.5).fillColor(NOIR);
-    const h = doc.heightOfString(v, { width: W - 160 });
-    doc.text(v, M + 160, y, { width: W - 160 });
+    const h = doc.heightOfString(v, { width: largeur });
+    doc.text(v, M + 160, y, { width: largeur });
     y += Math.max(h, 13) + 5;
   };
 
   // ---- Étudiant
   section('Étudiant');
-  rangee('Matricule', c.etudiant.matricule ?? '-', true);
-  rangee('Nom complet', c.etudiant.nom);
-  rangee('Classe', `${c.classe.code} - ${c.classe.filiere}`);
-  rangee('Année académique', c.annee);
+  const yPhoto = y;
+  cadrePhoto(doc, d.photo, M + W - 96, yPhoto, 96, 8);
+  const largeurNom = W - 160 - 108; // on laisse la place à la photo
+  rangee('Matricule', c.etudiant.matricule ?? '-', true, largeurNom);
+  rangee('Nom complet', c.etudiant.nom, false, largeurNom);
+  rangee('Classe', `${c.classe.code} - ${c.classe.filiere}`, false, largeurNom);
+  rangee('Année académique', c.annee, false, largeurNom);
+  y = Math.max(y, yPhoto + 96 + 8);
   y += 6;
 
   // ---- Paiement
@@ -270,6 +290,10 @@ function dessinerThermique(doc: Doc, d: DonneesPdfRecu, largeur: number, marge: 
   separateur();
 
   // ---- Étudiant
+  const taillePhoto = Math.min(Math.round(w * 0.4), 64);
+  const yPhoto = doc.y + 2;
+  cadrePhoto(doc, d.photo, x + (w - taillePhoto) / 2, yPhoto, taillePhoto, base - 2);
+  doc.y = yPhoto + taillePhoto + 6;
   paire('Matricule', c.etudiant.matricule ?? '-', true);
   paire('Étudiant', c.etudiant.nom);
   paire('Classe', c.classe.code);

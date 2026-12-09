@@ -1,7 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import sharp from 'sharp';
 import { retirerFondUni } from '../../common/utils/fond-image.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { urlPhotoSignee } from '../medias/urls-medias.js';
 import { rendreRecu, type FormatRecu } from './pdf/recu.pdf.js';
 import type { SnapshotRecu } from './snapshot-recu.js';
 
@@ -16,17 +17,23 @@ export interface EntreePdf {
 
 const DUREE_CACHE_MS = 10 * 60_000; // le logo change rarement : on le garde en mémoire 10 minutes
 const TAILLE_MAX_LOGO = 3_000_000; // 3 Mo : un logo plus gros est ignoré (le reçu s'imprime sans logo)
+const TAILLE_MAX_PHOTO = 3_000_000;
 
 @Injectable()
 export class RecusPdfService {
   private readonly logos = new Map<string, { png: Buffer | null; expire: number }>();
+  private readonly journal = new Logger(RecusPdfService.name);
 
   constructor(private readonly prisma: PrismaService) {}
 
   async generer(e: EntreePdf, format: FormatRecu): Promise<Buffer> {
-    const [logo, caissier] = await Promise.all([this.chargerLogo(e.contenu.institut.logoUrl), this.nomCaissier(e)]);
+    const [logo, caissier, photo] = await Promise.all([
+      this.chargerLogo(e.contenu.institut.logoUrl),
+      this.nomCaissier(e),
+      this.chargerPhoto(e.contenu.paiement.id),
+    ]);
     return rendreRecu(format, {
-      numero: e.numero, mention: e.mention, annule: e.annule, motifAnnulation: e.motifAnnulation, contenu: e.contenu, caissier, logo,
+      numero: e.numero, mention: e.mention, annule: e.annule, motifAnnulation: e.motifAnnulation, contenu: e.contenu, caissier, logo, photo,
     });
   }
 
@@ -39,7 +46,36 @@ export class RecusPdfService {
   }
 
   /**
-   * Télécharge le logo (adresse https enregistrée par nous), le convertit en PNG (pdfkit ne lit ni le WebP)
+   * LA PHOTO DE L'ÉTUDIANT, pour que le surveillant vérifie son identité.
+   * Elle est lue à l'impression (la photo ACTUELLE), réduite en JPEG 300x300, et JAMAIS conservée :
+   * ni dans l'instantané du reçu, ni dans un cache. Sans photo, ou si le stockage ne répond pas : null
+   * (le reçu affiche « Photo non disponible ») et un avertissement est écrit dans le journal du serveur.
+   */
+  private async chargerPhoto(paiementId: string): Promise<Buffer | null> {
+    const p = await this.prisma.paiement.findFirst({ where: { id: paiementId }, select: { etudiant: { select: { photoCle: true } } } });
+    const url = urlPhotoSignee(p?.etudiant.photoCle ?? null, 'normale');
+    if (!url) return null; // aucune photo enregistrée pour cet étudiant
+    if (!url.startsWith('https://')) {
+      this.journal.warn(`Photo ignorée (adresse non sécurisée) pour le paiement ${paiementId}`);
+      return null;
+    }
+    try {
+      const reponse = await fetch(url, { signal: AbortSignal.timeout(5000) });
+      if (!reponse.ok) {
+        this.journal.warn(`Photo illisible (HTTP ${reponse.status}) pour le paiement ${paiementId}`);
+        return null;
+      }
+      const brut = Buffer.from(await reponse.arrayBuffer());
+      if (brut.length === 0 || brut.length > TAILLE_MAX_PHOTO) return null;
+      return await sharp(brut).rotate().resize(300, 300, { fit: 'cover' }).jpeg({ quality: 82 }).toBuffer();
+    } catch (erreur) {
+      this.journal.warn(`Photo indisponible pour le paiement ${paiementId} : ${erreur instanceof Error ? erreur.message : String(erreur)}`);
+      return null;
+    }
+  }
+
+  /**
+   * Télécharge le logo (adresse https enregistrée par nous), le convertit en PNG (pdfkit ne lit pas le WebP)
    * et retire son fond uni. En cas de problème, le reçu s'imprime simplement SANS logo.
    */
   private async chargerLogo(url: string | null): Promise<Buffer | null> {
