@@ -186,7 +186,7 @@ export class CaisseService {
       });
       await this.audit.enregistrer({
         action: 'CAISSE_CLOTUREE', utilisateurId: acteur.sub, institutId, entite: 'clotures_caisse', entiteId: cloture.id,
-        details: { jour: versTexteDate(cloture.jour), ecarts: cloture.lignes.map((l) => ({ devise: l.devise, ecart: decimalVersTexte(l.ecart) })) }, ...ctx,
+        details: { jour: versTexteDate(cloture.jour), ecartUsd: decimalVersTexte(cloture.lignes.filter((l) => l.devise === 'USD')[0]?.ecart ?? 0), ecartFc: decimalVersTexte(cloture.lignes.filter((l) => l.devise === 'FC')[0]?.ecart ?? 0) }, ...ctx,
       });
       return presenterCloture(cloture, false); // comptage à l'aveugle : le Budget ne voit pas l'écart
     } catch (erreur) {
