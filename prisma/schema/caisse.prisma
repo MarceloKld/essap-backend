@@ -18,6 +18,8 @@ enum TypeMouvement {
   ANNULATION_ENCAISSEMENT // contre-passation d'un paiement annulé
   DEPENSE                 // sortie d'argent (étape B6e)
   ANNULATION_DEPENSE      // contre-passation d'une dépense annulée (ENTRÉE)
+  OUVERTURE               // solde de départ de la caisse (ENTRÉE, une seule fois par poche)
+  AJUSTEMENT              // correction exceptionnelle décidée par le Super Admin (entrée ou sortie)
 
   @@map("type_mouvement")
 }

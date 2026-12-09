@@ -46,6 +46,7 @@ model Institut {
   sequencesRecu SequenceRecu[]
   categoriesDepense CategorieDepense[]
   depenses Depense[]
+  cloturesCaisse ClotureCaisse[]
 
   @@map("instituts")
 }

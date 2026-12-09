@@ -1,0 +1,37 @@
+// ============================================================
+//  CLÔTURE QUOTIDIENNE DE LA CAISSE (étape B6e)
+// ============================================================
+// Chaque jour, l'Administrateur du Budget compte les ESPÈCES (USD et FC). Le logiciel calcule ce qui était attendu :
+//     attendu = argent compté à la dernière clôture + mouvements d'espèces depuis
+// et enregistre l'écart. Une clôture est DÉFINITIVE (déclencheur dans la base) : on ne la corrige jamais.
+
+model ClotureCaisse {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institutId Int      @map("institut_id")
+  jour       DateTime @db.Date
+  coupureLe  DateTime @map("coupure_le") @db.Timestamptz(3) // les mouvements jusqu'à cet instant sont couverts par cette clôture
+  note       String?  @db.VarChar(500)
+  creePar    String?  @map("cree_par") @db.Uuid
+  creeLe     DateTime @default(now()) @map("cree_le") @db.Timestamptz(3)
+
+  institut Institut       @relation(fields: [institutId], references: [id])
+  lignes   LigneCloture[]
+
+  @@unique([institutId, jour])
+  @@index([institutId, coupureLe])
+  @@map("clotures_caisse")
+}
+
+model LigneCloture {
+  id        String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  clotureId String  @map("cloture_id") @db.Uuid
+  devise    Devise
+  attendu   Decimal @db.Decimal(14, 2)
+  compte    Decimal @db.Decimal(14, 2)
+  ecart     Decimal @db.Decimal(14, 2) // compté moins attendu : négatif = il manque de l'argent
+
+  cloture ClotureCaisse @relation(fields: [clotureId], references: [id])
+
+  @@unique([clotureId, devise])
+  @@map("lignes_cloture")
+}
