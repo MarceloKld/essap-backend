@@ -1,0 +1,1874 @@
+{
+  "info": {
+    "name": "ESSAP - Tests B6e-3 (rapports journalier, mensuel, annuel et export Excel)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "bearer": [
+      {
+        "type": "string",
+        "key": "token",
+        "value": "{{accessToken}}"
+      }
+    ],
+    "type": "bearer"
+  },
+  "event": [
+    {
+      "script": {
+        "exec": [
+          "// À coller dans : collection > Scripts > Pre-request",
+          "// Avant CHAQUE requête : rafraîchit le jeton d'accès s'il est expiré (ou proche de l'être).",
+          "var sansJeton = ['/auth/connexion', '/auth/connexion-etudiant', '/auth/rafraichir', '/auth/deconnexion', '/sante'];",
+          "var chemin = pm.request.url.getPath();",
+          "var ignorer = sansJeton.some(function (c) { return chemin.endsWith(c); }) || chemin.indexOf('/public/') !== -1;",
+          "var expire = Number(pm.environment.get('accessExpireAt') || 0);",
+          "",
+          "if (!ignorer && Date.now() > expire - 30000) {",
+          "  pm.sendRequest({ url: pm.environment.get('baseUrl') + '/api/v1/auth/rafraichir', method: 'POST' }, function (err, res) {",
+          "    if (!err && res.code === 200) {",
+          "      var j = res.json();",
+          "      pm.environment.set('accessToken', j.jetonAcces);",
+          "      pm.environment.set('accessExpireAt', String(Date.now() + j.expireDansSecondes * 1000));",
+          "    }",
+          "  });",
+          "}"
+        ],
+        "type": "text/javascript"
+      },
+      "listen": "prerequest"
+    },
+    {
+      "script": {
+        "exec": [
+          "// À coller dans : collection > Scripts > Post-response",
+          "// Après CHAQUE requête : si la réponse contient un jeton d'accès, on le range dans l'environnement.",
+          "if (pm.response.code === 200) {",
+          "  try {",
+          "    var j = pm.response.json();",
+          "    if (j && j.jetonAcces) {",
+          "      pm.environment.set('accessToken', j.jetonAcces);",
+          "      pm.environment.set('accessExpireAt', String(Date.now() + j.expireDansSecondes * 1000));",
+          "    }",
+          "  } catch (e) { /* la réponse n'est pas du JSON : on ignore */ }",
+          "}"
+        ],
+        "type": "text/javascript"
+      },
+      "listen": "test"
+    }
+  ],
+  "item": [
+    {
+      "name": "A. Preparation",
+      "item": [
+        {
+          "name": "01 - Connexion sgac.demo",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var s = String(Date.now()).slice(-8);",
+                  "pm.environment.set('suffixe', s);",
+                  "pm.environment.set('telCand', '+2439' + s);",
+                  "var kin = new Date(Date.now() + 3600000).toISOString();",
+                  "pm.environment.set('aujourdhui', kin.slice(0, 10));",
+                  "pm.environment.set('moisCourant', kin.slice(0, 7));",
+                  "pm.environment.set('anneeCourante', kin.slice(0, 4));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('sgacToken', j.jetonAcces); pm.environment.set('sgacExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"motDePasse\": \"Essap@Dev2026\",\r\n  \"identifiant\": \"sgac.demo\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "02 - Question anti-robot",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { var m = /(\\d+)\\s*\\+\\s*(\\d+)/.exec(j.question); pm.environment.set('captchaJeton', j.jeton); pm.environment.set('captchaReponse', String(Number(m[1]) + Number(m[2]))); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL/captcha",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL",
+                "captcha"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "03 - Demande dinscription en ligne",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "setTimeout(function () {}, 3000);"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"telephone\": \"{{telCand}}\",\r\n  \"anneeObtention\": 2023,\r\n  \"nationalite\": \"Congolaise\",\r\n  \"adresse\": \"Gombe\",\r\n  \"dernierDiplome\": \"Diplome detat\",\r\n  \"contactUrgenceNom\": \"Parent Test\",\r\n  \"captchaReponse\": \"{{captchaReponse}}\",\r\n  \"etatCivil\": \"CELIBATAIRE\",\r\n  \"classeCode\": \"L1\",\r\n  \"contactUrgenceTelephone\": \"0899999999\",\r\n  \"villePaysOrigine\": \"Kinshasa / RDC\",\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"prenom\": \"B6e\",\r\n  \"sexe\": \"F\",\r\n  \"etablissementOrigine\": \"Lycee Postman\",\r\n  \"captchaJeton\": \"{{captchaJeton}}\",\r\n  \"nom\": \"Rapport{{suffixe}}\",\r\n  \"lieuNaissance\": \"Kinshasa\",\r\n  \"postnom\": \"Postman\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "04 - Le SGAC retrouve la demande",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('sgacToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('sgacExpire'));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('demandeId', j.donnees[0].id); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription?statut=EN_ATTENTE&q={{suffixe}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription"
+              ],
+              "query": [
+                {
+                  "value": "EN_ATTENTE",
+                  "key": "statut"
+                },
+                {
+                  "value": "{{suffixe}}",
+                  "key": "q"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "05 - Le SGAC finalise : matricule attribue",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('matricule', j.etudiant.matricule); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription/{{demandeId}}/finaliser",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription",
+                "{{demandeId}}",
+                "finaliser"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"piecesFournies\": [\r\n    \"DIPLOME\",\r\n    \"IDENTITE\"\r\n  ],\r\n  \"faitA\": \"Kinshasa\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "06 - Connexion budget.demo",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('budgetToken', j.jetonAcces); pm.environment.set('budgetExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"motDePasse\": \"Essap@Dev2026\",\r\n  \"identifiant\": \"budget.demo\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "07 - Fixer le taux a 2900",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/taux-change",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "taux-change"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"taux\": 2900,\r\n  \"confirmer\": true\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "08 - Guichet : identifiant du frais dinscription",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('fraisInscId', j.frais.filter(function (x) { return x.categorie === 'INSCRIPTION'; })[0].fraisId); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/paiements/guichet?matricule={{matricule}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements",
+                "guichet"
+              ],
+              "query": [
+                {
+                  "value": "{{matricule}}",
+                  "key": "matricule"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "09 - Inscription : 50 USD en especes",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Validee', function () { pm.expect(j.statut).to.eql('VALIDE'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "rp1-{{suffixe}}",
+                "key": "Idempotency-Key"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/paiements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"fraisId\": \"{{fraisInscId}}\",\r\n  \"matricule\": \"{{matricule}}\",\r\n  \"devise\": \"USD\",\r\n  \"mode\": \"ESPECES\",\r\n  \"montant\": 50\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "10 - Categories de depenses",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('catFournituresId', String(j.filter(function (c) { return c.libelle === 'Fournitures'; })[0].id)); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses",
+                "categories"
+              ]
+            }
+          }
+        },
+        {
+          "name": "11 - Depense de 77.77 USD",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "if (j) { pm.environment.set('depenseId', String(j.id)); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "rp2-{{suffixe}}",
+                "key": "Idempotency-Key"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"reference\": \"RAP-{{suffixe}}\",\r\n  \"libelle\": \"Fournitures du rapport\",\r\n  \"devise\": \"USD\",\r\n  \"beneficiaire\": \"Papeterie Rapport\",\r\n  \"montant\": 77.77,\r\n  \"categorieId\": \"{{catFournituresId}}\",\r\n  \"mode\": \"ESPECES\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "12 - Connexion dg.demo",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('dgToken', j.jetonAcces); pm.environment.set('dgExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"motDePasse\": \"Essap@Dev2026\",\r\n  \"identifiant\": \"dg.demo\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "13 - Identifiant de lInstitut DEMO-LOCAL",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('institutDemoId', String(j.donnees[0].id)); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/instituts?q=DEMO-LOCAL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "instituts"
+              ],
+              "query": [
+                {
+                  "value": "DEMO-LOCAL",
+                  "key": "q"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "14 - Le DG valide la depense",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Validee', function () { pm.expect(j.statut).to.eql('VALIDEE'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses/{{depenseId}}/valider",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses",
+                "{{depenseId}}",
+                "valider"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "B. Rapport journalier",
+      "item": [
+        {
+          "name": "15 - Le rapport du jour",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Periode : une journee', function () { pm.expect(j.periode.type).to.eql('JOURNALIER'); pm.expect(j.periode.du).to.eql(pm.environment.get('aujourdhui')); pm.expect(j.periode.au).to.eql(pm.environment.get('aujourdhui')); });",
+                  "pm.test('Pas devolution pour un seul jour', function () { pm.expect(j.evolution.length).to.eql(0); });",
+                  "pm.test('Les analyses retombent sur le total consolide', function () { var tol = 0.011; function n(x) { return Number(x); } function somme(l) { return l.reduce(function (s, x) { return s + n(x.equivalentUsd); }, 0); } function sommeUsd(l) { return l.reduce(function (s, x) { return s + n(x.enUsd); }, 0); } var c = j.consolide; pm.expect(Math.abs(n(c.recettes) - n(c.depenses) - n(c.resultat))).to.be.below(tol); j.parDevise.forEach(function (d) { pm.expect(Math.abs(n(d.recettes) - n(d.depenses) - n(d.resultat))).to.be.below(tol); }); pm.expect(Math.abs(somme(j.recettes.parCategorie) - n(c.recettes))).to.be.below(tol); pm.expect(Math.abs(somme(j.recettes.parClasse) - n(c.recettes))).to.be.below(tol); pm.expect(Math.abs(somme(j.recettes.parMode) - n(c.recettes))).to.be.below(tol); pm.expect(Math.abs(somme(j.recettes.parNature) - n(c.recettes))).to.be.below(tol); pm.expect(Math.abs(somme(j.depenses.parCategorie) - n(c.depenses))).to.be.below(tol); pm.expect(Math.abs(somme(j.depenses.parMode) - n(c.depenses))).to.be.below(tol); var usd = j.parDevise.filter(function (d) { return d.devise === 'USD'; })[0]; pm.expect(Math.abs(sommeUsd(j.recettes.parMode) - n(usd.recettes))).to.be.below(tol); pm.expect(Math.abs(sommeUsd(j.depenses.parMode) - n(usd.depenses))).to.be.below(tol); if (j.evolution.length > 0) {   var r = j.evolution.reduce(function (s, e) { return s + n(e.recettes.equivalentUsd); }, 0);   var d = j.evolution.reduce(function (s, e) { return s + n(e.depenses.equivalentUsd); }, 0);   pm.expect(Math.abs(r - n(c.recettes))).to.be.below(tol);   pm.expect(Math.abs(d - n(c.depenses))).to.be.below(tol); } });",
+                  "pm.test('Recettes en USD : au moins les 50.00 du paiement', function () { var u = j.parDevise.filter(function (d) { return d.devise === 'USD'; })[0]; pm.expect(Number(u.recettes)).to.be.at.least(50); });",
+                  "pm.test('Depenses en USD : au moins les 77.77 de la depense', function () { var u = j.parDevise.filter(function (d) { return d.devise === 'USD'; })[0]; pm.expect(Number(u.depenses)).to.be.at.least(77.77); });",
+                  "pm.test('Depenses : Fournitures, au moins 77.77', function () { var f = j.depenses.parCategorie.filter(function (x) { return x.libelle === 'Fournitures'; })[0]; pm.expect(Number(f.enUsd)).to.be.at.least(77.77); });",
+                  "pm.test('Recettes : la classe L1, au moins 50', function () { var l = j.recettes.parClasse.filter(function (x) { return x.libelle.indexOf('L1') === 0; })[0]; pm.expect(Number(l.equivalentUsd)).to.be.at.least(50); });",
+                  "pm.test('Recettes : les especes, au moins 50', function () { var e = j.recettes.parMode.filter(function (x) { return x.libelle === 'Espèces'; })[0]; pm.expect(Number(e.enUsd)).to.be.at.least(50); });",
+                  "pm.test('Hors resultat et avertissements presents', function () { pm.expect(j.horsResultat.ouvertures.length).to.eql(2); pm.expect(j.operationsSansTaux).to.be.a('number'); pm.expect(j.institut.nom).to.be.a('string'); });",
+                  "if (j) { pm.environment.set('opsLocal', String(j.operations)); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rapports/journalier?date={{aujourdhui}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rapports",
+                "journalier"
+              ],
+              "query": [
+                {
+                  "value": "{{aujourdhui}}",
+                  "key": "date"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "16 - Sans date : aujourdhui",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Aujourdhui', function () { pm.expect(j.periode.du).to.eql(pm.environment.get('aujourdhui')); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rapports/journalier",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rapports",
+                "journalier"
+              ]
+            }
+          }
+        },
+        {
+          "name": "17 - Un jour sans operation : tout a zero",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Aucune operation, resultat nul', function () { pm.expect(j.operations).to.eql(0); pm.expect(j.consolide.resultat).to.eql('0.00'); pm.expect(j.recettes.parMode.length).to.eql(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rapports/journalier?date=2020-01-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rapports",
+                "journalier"
+              ],
+              "query": [
+                {
+                  "value": "2020-01-01",
+                  "key": "date"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "18 - Date invalide = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rapports/journalier?date=hier",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rapports",
+                "journalier"
+              ],
+              "query": [
+                {
+                  "value": "hier",
+                  "key": "date"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "C. Rapport mensuel",
+      "item": [
+        {
+          "name": "19 - Le rapport du mois : un point par jour",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Periode : un mois complet', function () { pm.expect(j.periode.type).to.eql('MENSUEL'); pm.expect(j.periode.du.slice(8)).to.eql('01'); });",
+                  "pm.test('Un point par jour du mois', function () { var jours = Number(j.periode.au.slice(8)); pm.expect(j.evolution.length).to.eql(jours); pm.expect(j.evolution[0].cle).to.eql(j.periode.du); });",
+                  "pm.test('Les analyses et levolution retombent sur le total consolide', function () { var tol = 0.011; function n(x) { return Number(x); } function somme(l) { return l.reduce(function (s, x) { return s + n(x.equivalentUsd); }, 0); } function sommeUsd(l) { return l.reduce(function (s, x) { return s + n(x.enUsd); }, 0); } var c = j.consolide; pm.expect(Math.abs(n(c.recettes) - n(c.depenses) - n(c.resultat))).to.be.below(tol); j.parDevise.forEach(function (d) { pm.expect(Math.abs(n(d.recettes) - n(d.depenses) - n(d.resultat))).to.be.below(tol); }); pm.expect(Math.abs(somme(j.recettes.parCategorie) - n(c.recettes))).to.be.below(tol); pm.expect(Math.abs(somme(j.recettes.parClasse) - n(c.recettes))).to.be.below(tol); pm.expect(Math.abs(somme(j.recettes.parMode) - n(c.recettes))).to.be.below(tol); pm.expect(Math.abs(somme(j.recettes.parNature) - n(c.recettes))).to.be.below(tol); pm.expect(Math.abs(somme(j.depenses.parCategorie) - n(c.depenses))).to.be.below(tol); pm.expect(Math.abs(somme(j.depenses.parMode) - n(c.depenses))).to.be.below(tol); var usd = j.parDevise.filter(function (d) { return d.devise === 'USD'; })[0]; pm.expect(Math.abs(sommeUsd(j.recettes.parMode) - n(usd.recettes))).to.be.below(tol); pm.expect(Math.abs(sommeUsd(j.depenses.parMode) - n(usd.depenses))).to.be.below(tol); if (j.evolution.length > 0) {   var r = j.evolution.reduce(function (s, e) { return s + n(e.recettes.equivalentUsd); }, 0);   var d = j.evolution.reduce(function (s, e) { return s + n(e.depenses.equivalentUsd); }, 0);   pm.expect(Math.abs(r - n(c.recettes))).to.be.below(tol);   pm.expect(Math.abs(d - n(c.depenses))).to.be.below(tol); } });",
+                  "pm.test('Au moins le paiement et la depense du jour', function () { pm.expect(Number(j.consolide.recettes)).to.be.at.least(50); pm.expect(Number(j.consolide.depenses)).to.be.at.least(77.77); });",
+                  "pm.test('Le jour de lessai figure dans levolution', function () { var e = j.evolution.filter(function (x) { return x.cle === pm.environment.get('aujourdhui'); })[0]; pm.expect(Number(e.recettes.equivalentUsd)).to.be.at.least(50); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rapports/mensuel?mois={{moisCourant}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rapports",
+                "mensuel"
+              ],
+              "query": [
+                {
+                  "value": "{{moisCourant}}",
+                  "key": "mois"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "20 - Sans mois = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rapports/mensuel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rapports",
+                "mensuel"
+              ]
+            }
+          }
+        },
+        {
+          "name": "21 - Mois 13 = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rapports/mensuel?mois=2026-13",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rapports",
+                "mensuel"
+              ],
+              "query": [
+                {
+                  "value": "2026-13",
+                  "key": "mois"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "22 - Mauvais format = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rapports/mensuel?mois=12-2026",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rapports",
+                "mensuel"
+              ],
+              "query": [
+                {
+                  "value": "12-2026",
+                  "key": "mois"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "23 - Un mois ancien : 31 jours a zero",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('31 jours, resultat nul', function () { pm.expect(j.evolution.length).to.eql(31); pm.expect(j.consolide.resultat).to.eql('0.00'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rapports/mensuel?mois=2020-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rapports",
+                "mensuel"
+              ],
+              "query": [
+                {
+                  "value": "2020-01",
+                  "key": "mois"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "D. Rapport annuel",
+      "item": [
+        {
+          "name": "24 - Lannee scolaire active (par defaut) : un point par mois",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Annee scolaire, avec son identifiant', function () { pm.expect(j.periode.type).to.eql('ANNUEL'); pm.expect(j.periode.libelle).to.include('Année scolaire'); pm.expect(j.periode.anneeScolaire.id).to.be.a('number'); });",
+                  "pm.test('Un point par mois', function () { pm.expect(j.evolution.length).to.be.at.least(9); pm.expect(j.evolution[0].cle).to.match(/^20[0-9]{2}-[0-9]{2}/); });",
+                  "pm.test('Les analyses et levolution retombent sur le total consolide', function () { var tol = 0.011; function n(x) { return Number(x); } function somme(l) { return l.reduce(function (s, x) { return s + n(x.equivalentUsd); }, 0); } function sommeUsd(l) { return l.reduce(function (s, x) { return s + n(x.enUsd); }, 0); } var c = j.consolide; pm.expect(Math.abs(n(c.recettes) - n(c.depenses) - n(c.resultat))).to.be.below(tol); j.parDevise.forEach(function (d) { pm.expect(Math.abs(n(d.recettes) - n(d.depenses) - n(d.resultat))).to.be.below(tol); }); pm.expect(Math.abs(somme(j.recettes.parCategorie) - n(c.recettes))).to.be.below(tol); pm.expect(Math.abs(somme(j.recettes.parClasse) - n(c.recettes))).to.be.below(tol); pm.expect(Math.abs(somme(j.recettes.parMode) - n(c.recettes))).to.be.below(tol); pm.expect(Math.abs(somme(j.recettes.parNature) - n(c.recettes))).to.be.below(tol); pm.expect(Math.abs(somme(j.depenses.parCategorie) - n(c.depenses))).to.be.below(tol); pm.expect(Math.abs(somme(j.depenses.parMode) - n(c.depenses))).to.be.below(tol); var usd = j.parDevise.filter(function (d) { return d.devise === 'USD'; })[0]; pm.expect(Math.abs(sommeUsd(j.recettes.parMode) - n(usd.recettes))).to.be.below(tol); pm.expect(Math.abs(sommeUsd(j.depenses.parMode) - n(usd.depenses))).to.be.below(tol); if (j.evolution.length > 0) {   var r = j.evolution.reduce(function (s, e) { return s + n(e.recettes.equivalentUsd); }, 0);   var d = j.evolution.reduce(function (s, e) { return s + n(e.depenses.equivalentUsd); }, 0);   pm.expect(Math.abs(r - n(c.recettes))).to.be.below(tol);   pm.expect(Math.abs(d - n(c.depenses))).to.be.below(tol); } });",
+                  "pm.test('Au moins le paiement et la depense du jour', function () { pm.expect(Number(j.consolide.recettes)).to.be.at.least(50); pm.expect(Number(j.consolide.depenses)).to.be.at.least(77.77); });",
+                  "if (j) { pm.environment.set('anneeScolaireId', String(j.periode.anneeScolaire.id)); pm.environment.set('recettesAnnee', j.consolide.recettes); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rapports/annuel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rapports",
+                "annuel"
+              ]
+            }
+          }
+        },
+        {
+          "name": "25 - La meme annee scolaire par son identifiant",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Meme total', function () { pm.expect(j.consolide.recettes).to.eql(pm.environment.get('recettesAnnee')); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rapports/annuel?anneeScolaireId={{anneeScolaireId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rapports",
+                "annuel"
+              ],
+              "query": [
+                {
+                  "value": "{{anneeScolaireId}}",
+                  "key": "anneeScolaireId"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "26 - Lannee civile : 12 points",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Annee civile, 12 mois, du 1er janvier au 31 decembre', function () { pm.expect(j.periode.libelle).to.include('Année civile'); pm.expect(j.evolution.length).to.eql(12); pm.expect(j.periode.du.slice(5)).to.eql('01-01'); pm.expect(j.periode.au.slice(5)).to.eql('12-31'); });",
+                  "pm.test('Les analyses et levolution retombent sur le total consolide', function () { var tol = 0.011; function n(x) { return Number(x); } function somme(l) { return l.reduce(function (s, x) { return s + n(x.equivalentUsd); }, 0); } function sommeUsd(l) { return l.reduce(function (s, x) { return s + n(x.enUsd); }, 0); } var c = j.consolide; pm.expect(Math.abs(n(c.recettes) - n(c.depenses) - n(c.resultat))).to.be.below(tol); j.parDevise.forEach(function (d) { pm.expect(Math.abs(n(d.recettes) - n(d.depenses) - n(d.resultat))).to.be.below(tol); }); pm.expect(Math.abs(somme(j.recettes.parCategorie) - n(c.recettes))).to.be.below(tol); pm.expect(Math.abs(somme(j.recettes.parClasse) - n(c.recettes))).to.be.below(tol); pm.expect(Math.abs(somme(j.recettes.parMode) - n(c.recettes))).to.be.below(tol); pm.expect(Math.abs(somme(j.recettes.parNature) - n(c.recettes))).to.be.below(tol); pm.expect(Math.abs(somme(j.depenses.parCategorie) - n(c.depenses))).to.be.below(tol); pm.expect(Math.abs(somme(j.depenses.parMode) - n(c.depenses))).to.be.below(tol); var usd = j.parDevise.filter(function (d) { return d.devise === 'USD'; })[0]; pm.expect(Math.abs(sommeUsd(j.recettes.parMode) - n(usd.recettes))).to.be.below(tol); pm.expect(Math.abs(sommeUsd(j.depenses.parMode) - n(usd.depenses))).to.be.below(tol); if (j.evolution.length > 0) {   var r = j.evolution.reduce(function (s, e) { return s + n(e.recettes.equivalentUsd); }, 0);   var d = j.evolution.reduce(function (s, e) { return s + n(e.depenses.equivalentUsd); }, 0);   pm.expect(Math.abs(r - n(c.recettes))).to.be.below(tol);   pm.expect(Math.abs(d - n(c.depenses))).to.be.below(tol); } });",
+                  "pm.test('Au moins le paiement du jour', function () { pm.expect(Number(j.consolide.recettes)).to.be.at.least(50); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rapports/annuel?annee={{anneeCourante}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rapports",
+                "annuel"
+              ],
+              "query": [
+                {
+                  "value": "{{anneeCourante}}",
+                  "key": "annee"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "27 - Annee civile ET scolaire en meme temps = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rapports/annuel?annee=2026&anneeScolaireId=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rapports",
+                "annuel"
+              ],
+              "query": [
+                {
+                  "value": "2026",
+                  "key": "annee"
+                },
+                {
+                  "value": "1",
+                  "key": "anneeScolaireId"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "28 - Annee scolaire inconnue = 404",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rapports/annuel?anneeScolaireId=999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rapports",
+                "annuel"
+              ],
+              "query": [
+                {
+                  "value": "999999",
+                  "key": "anneeScolaireId"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "29 - Annee civile hors limites = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rapports/annuel?annee=1999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rapports",
+                "annuel"
+              ],
+              "query": [
+                {
+                  "value": "1999",
+                  "key": "annee"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "E. Export Excel",
+      "item": [
+        {
+          "name": "30 - Excel journalier",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Un vrai fichier Excel (archive PK), de taille plausible', function () { pm.expect(pm.response.headers.get('Content-Type')).to.include('spreadsheetml'); pm.expect(pm.response.text().slice(0, 2)).to.eql('PK'); pm.expect(pm.response.size().body).to.be.above(5000); });",
+                  "pm.test('Nom de fichier, jamais en cache', function () { pm.expect(pm.response.headers.get('Content-Disposition')).to.include('attachment'); pm.expect(pm.response.headers.get('Content-Disposition')).to.include('rapport-journalier-' + pm.environment.get('aujourdhui') + '.xlsx'); pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rapports/journalier/excel?date={{aujourdhui}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rapports",
+                "journalier",
+                "excel"
+              ],
+              "query": [
+                {
+                  "value": "{{aujourdhui}}",
+                  "key": "date"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "31 - Excel mensuel",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Un vrai fichier Excel', function () { pm.expect(pm.response.headers.get('Content-Type')).to.include('spreadsheetml'); pm.expect(pm.response.text().slice(0, 2)).to.eql('PK'); pm.expect(pm.response.size().body).to.be.above(5000); });",
+                  "pm.test('Nom de fichier', function () { pm.expect(pm.response.headers.get('Content-Disposition')).to.include('rapport-mensuel-' + pm.environment.get('moisCourant')); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rapports/mensuel/excel?mois={{moisCourant}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rapports",
+                "mensuel",
+                "excel"
+              ],
+              "query": [
+                {
+                  "value": "{{moisCourant}}",
+                  "key": "mois"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "32 - Excel annuel (annee scolaire)",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Un vrai fichier Excel', function () { pm.expect(pm.response.headers.get('Content-Type')).to.include('spreadsheetml'); pm.expect(pm.response.text().slice(0, 2)).to.eql('PK'); pm.expect(pm.response.size().body).to.be.above(5000); });",
+                  "pm.test('Nom de fichier', function () { pm.expect(pm.response.headers.get('Content-Disposition')).to.include('rapport-annuel-20'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rapports/annuel/excel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rapports",
+                "annuel",
+                "excel"
+              ]
+            }
+          }
+        },
+        {
+          "name": "33 - Excel annuel (annee civile)",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Un vrai fichier Excel', function () { pm.expect(pm.response.headers.get('Content-Type')).to.include('spreadsheetml'); pm.expect(pm.response.text().slice(0, 2)).to.eql('PK'); pm.expect(pm.response.size().body).to.be.above(5000); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rapports/annuel/excel?annee={{anneeCourante}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rapports",
+                "annuel",
+                "excel"
+              ],
+              "query": [
+                {
+                  "value": "{{anneeCourante}}",
+                  "key": "annee"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "34 - Excel mensuel sans mois = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rapports/mensuel/excel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rapports",
+                "mensuel",
+                "excel"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "F. Roles",
+      "item": [
+        {
+          "name": "35 - Le Budget ne voit PAS les rapports = 403",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('budgetToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('budgetExpire'));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rapports/journalier",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rapports",
+                "journalier"
+              ]
+            }
+          }
+        },
+        {
+          "name": "36 - Le Budget ne telecharge PAS lexcel = 403",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rapports/mensuel/excel?mois={{moisCourant}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rapports",
+                "mensuel",
+                "excel"
+              ],
+              "query": [
+                {
+                  "value": "{{moisCourant}}",
+                  "key": "mois"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "37 - Le SGAC voit le rapport mensuel",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('sgacToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('sgacExpire'));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Un point par jour', function () { pm.expect(j.evolution.length).to.be.at.least(28); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rapports/mensuel?mois={{moisCourant}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rapports",
+                "mensuel"
+              ],
+              "query": [
+                {
+                  "value": "{{moisCourant}}",
+                  "key": "mois"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "38 - Le SGAC telecharge lexcel",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Un vrai fichier Excel', function () { pm.expect(pm.response.headers.get('Content-Type')).to.include('spreadsheetml'); pm.expect(pm.response.text().slice(0, 2)).to.eql('PK'); pm.expect(pm.response.size().body).to.be.above(5000); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rapports/annuel/excel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rapports",
+                "annuel",
+                "excel"
+              ]
+            }
+          }
+        },
+        {
+          "name": "39 - SANS jeton = 401",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 401', function () { pm.response.to.have.status(401); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rapports/journalier",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rapports",
+                "journalier"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "G. Isolation",
+      "item": [
+        {
+          "name": "40 - Connexion sgac.demob",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('demobToken', j.jetonAcces); pm.environment.set('demobExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"motDePasse\": \"Essap@Dev2026\",\r\n  \"identifiant\": \"sgac.demob\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "41 - Le rapport de DEMO-B ne contient pas les operations de DEMO-LOCAL",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Moins doperations que DEMO-LOCAL', function () { pm.expect(j.operations).to.be.below(Number(pm.environment.get('opsLocal'))); pm.expect(Number(j.consolide.recettes)).to.be.below(50); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rapports/journalier?date={{aujourdhui}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rapports",
+                "journalier"
+              ],
+              "query": [
+                {
+                  "value": "{{aujourdhui}}",
+                  "key": "date"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

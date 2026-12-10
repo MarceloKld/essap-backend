@@ -49,7 +49,7 @@ assert.equal(r.operationsSansTaux, 1);
 ok('Consolidé : recettes 250 $, dépenses 200 $, résultat 50 $ ; 1 opération sans taux est signalée');
 
 // 3. Analyses
-const ligne = (liste: { libelle: string }[], nom: string) => liste.find((l) => l.libelle === nom);
+const ligne = <T extends { libelle: string }>(liste: T[], nom: string): T | undefined => liste.find((l) => l.libelle === nom);
 assert.equal(ligne(r.recettes.parMode, 'Espèces')?.enUsd, '150.00');
 assert.equal(ligne(r.recettes.parMode, 'Banque')?.enUsd, '0.00'); // 50 - 50
 assert.equal(ligne(r.recettes.parMode, 'Banque')?.operations, 1); // on compte l'opération, pas son annulation

@@ -44,7 +44,7 @@ export interface LigneAnalyse {
   enFc: string; // argent reçu ou dépensé EN FRANCS
   equivalentUsd: string; // total consolidé en dollars
 }
-interface Resume { enUsd: string; enFc: string; equivalentUsd: string }
+export interface Resume { enUsd: string; enFc: string; equivalentUsd: string }
 
 export interface RapportAgrege {
   operations: number;
