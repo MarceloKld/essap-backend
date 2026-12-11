@@ -21,6 +21,7 @@ import { PaiementsModule } from './modules/paiements/paiements.module.js';
 import { DepensesModule } from './modules/depenses/depenses.module.js';
 import { CaisseModule } from './modules/caisse/caisse.module.js';
 import { RapportsModule } from './modules/rapports/rapports.module.js';
+import { TresorerieModule } from './modules/tresorerie/tresorerie.module.js';
 import { DemandesInscriptionModule } from './modules/demandes-inscription/demandes-inscription.module.js';
 import { EspaceEtudiantModule } from './modules/espace-etudiant/espace-etudiant.module.js';
 import { UtilisateursModule } from './modules/utilisateurs/utilisateurs.module.js';
@@ -56,6 +57,7 @@ import { UtilisateursModule } from './modules/utilisateurs/utilisateurs.module.j
     DepensesModule,
     CaisseModule,
     RapportsModule,
+    TresorerieModule,
     DemandesInscriptionModule,
     EspaceEtudiantModule,
     EtudiantsModule,

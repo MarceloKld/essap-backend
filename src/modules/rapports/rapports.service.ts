@@ -17,7 +17,7 @@ const JOUR_MS = 86_400_000;
 const NOMS_MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
 export interface Periode {
-  type: 'JOURNALIER' | 'MENSUEL' | 'ANNUEL';
+  type: 'JOURNALIER' | 'MENSUEL' | 'ANNUEL' | 'PERSONNALISEE';
   libelle: string;
   du: string; // premier jour (inclus), AAAA-MM-JJ
   au: string; // dernier jour (inclus), AAAA-MM-JJ
@@ -77,6 +77,14 @@ export class RapportsService {
     return {
       type: 'JOURNALIER', libelle: `Journée du ${frJour(jour)}`, du: texteJour(jour), au: texteJour(jour),
       debut: fenetreDuJour(jour).debut, fin: fenetreDuJour(jour).fin, serie: null, cles: [],
+    };
+  }
+
+  /** Une période libre (de jour à jour, bornes incluses) : sert au tableau de bord de trésorerie. */
+  periodeJours(du: Date, au: Date): Periode {
+    return {
+      type: 'PERSONNALISEE', libelle: `Du ${frJour(du)} au ${frJour(au)}`, du: texteJour(du), au: texteJour(au),
+      debut: fenetreDuJour(du).debut, fin: fenetreDuJour(au).fin, serie: 'jour', cles: listeJours(du, au),
     };
   }
 

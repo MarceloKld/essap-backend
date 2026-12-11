@@ -1,0 +1,1732 @@
+{
+  "info": {
+    "name": "ESSAP - Tests B6f (tableau de bord de tresorerie et flux)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "bearer": [
+      {
+        "value": "{{accessToken}}",
+        "type": "string",
+        "key": "token"
+      }
+    ],
+    "type": "bearer"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// À coller dans : collection > Scripts > Pre-request",
+          "// Avant CHAQUE requête : rafraîchit le jeton d'accès s'il est expiré (ou proche de l'être).",
+          "var sansJeton = ['/auth/connexion', '/auth/connexion-etudiant', '/auth/rafraichir', '/auth/deconnexion', '/sante'];",
+          "var chemin = pm.request.url.getPath();",
+          "var ignorer = sansJeton.some(function (c) { return chemin.endsWith(c); }) || chemin.indexOf('/public/') !== -1;",
+          "var expire = Number(pm.environment.get('accessExpireAt') || 0);",
+          "",
+          "if (!ignorer && Date.now() > expire - 30000) {",
+          "  pm.sendRequest({ url: pm.environment.get('baseUrl') + '/api/v1/auth/rafraichir', method: 'POST' }, function (err, res) {",
+          "    if (!err && res.code === 200) {",
+          "      var j = res.json();",
+          "      pm.environment.set('accessToken', j.jetonAcces);",
+          "      pm.environment.set('accessExpireAt', String(Date.now() + j.expireDansSecondes * 1000));",
+          "    }",
+          "  });",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// À coller dans : collection > Scripts > Post-response",
+          "// Après CHAQUE requête : si la réponse contient un jeton d'accès, on le range dans l'environnement.",
+          "if (pm.response.code === 200) {",
+          "  try {",
+          "    var j = pm.response.json();",
+          "    if (j && j.jetonAcces) {",
+          "      pm.environment.set('accessToken', j.jetonAcces);",
+          "      pm.environment.set('accessExpireAt', String(Date.now() + j.expireDansSecondes * 1000));",
+          "    }",
+          "  } catch (e) { /* la réponse n'est pas du JSON : on ignore */ }",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "A. Preparation",
+      "item": [
+        {
+          "name": "01 - Connexion sgac.demo",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var s = String(Date.now()).slice(-8);",
+                  "pm.environment.set('suffixe', s);",
+                  "pm.environment.set('telCand', '+2439' + s);",
+                  "var kin = new Date(Date.now() + 3600000);",
+                  "pm.environment.set('aujourdhui', kin.toISOString().slice(0, 10));",
+                  "pm.environment.set('ilYa13', new Date(kin.getTime() - 13 * 86400000).toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('sgacToken', j.jetonAcces); pm.environment.set('sgacExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"identifiant\": \"sgac.demo\",\r\n  \"motDePasse\": \"Essap@Dev2026\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "02 - Question anti-robot",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { var m = /(\\d+)\\s*\\+\\s*(\\d+)/.exec(j.question); pm.environment.set('captchaJeton', j.jeton); pm.environment.set('captchaReponse', String(Number(m[1]) + Number(m[2]))); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL/captcha",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL",
+                "captcha"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "03 - Demande dinscription en ligne",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(function () {}, 3000);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"nom\": \"Tresor{{suffixe}}\",\r\n  \"villePaysOrigine\": \"Kinshasa / RDC\",\r\n  \"contactUrgenceNom\": \"Parent Test\",\r\n  \"telephone\": \"{{telCand}}\",\r\n  \"adresse\": \"Gombe\",\r\n  \"sexe\": \"F\",\r\n  \"postnom\": \"Postman\",\r\n  \"etatCivil\": \"CELIBATAIRE\",\r\n  \"captchaJeton\": \"{{captchaJeton}}\",\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"nationalite\": \"Congolaise\",\r\n  \"etablissementOrigine\": \"Lycee Postman\",\r\n  \"captchaReponse\": \"{{captchaReponse}}\",\r\n  \"contactUrgenceTelephone\": \"0899999999\",\r\n  \"classeCode\": \"L1\",\r\n  \"anneeObtention\": 2023,\r\n  \"lieuNaissance\": \"Kinshasa\",\r\n  \"dernierDiplome\": \"Diplome detat\",\r\n  \"prenom\": \"B6f\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "04 - Le SGAC retrouve la demande",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('sgacToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('sgacExpire'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('demandeId', j.donnees[0].id); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription?statut=EN_ATTENTE&q={{suffixe}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription"
+              ],
+              "query": [
+                {
+                  "value": "EN_ATTENTE",
+                  "key": "statut"
+                },
+                {
+                  "value": "{{suffixe}}",
+                  "key": "q"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "05 - Le SGAC finalise : matricule attribue",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('matricule', j.etudiant.matricule); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription/{{demandeId}}/finaliser",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription",
+                "{{demandeId}}",
+                "finaliser"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"piecesFournies\": [\r\n    \"DIPLOME\",\r\n    \"IDENTITE\"\r\n  ],\r\n  \"faitA\": \"Kinshasa\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "06 - Connexion budget.demo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('budgetToken', j.jetonAcces); pm.environment.set('budgetExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"identifiant\": \"budget.demo\",\r\n  \"motDePasse\": \"Essap@Dev2026\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "07 - Fixer le taux a 2900",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/taux-change",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "taux-change"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"taux\": 2900,\r\n  \"confirmer\": true\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "08 - Guichet : identifiants des frais",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { var f = j.frais; pm.environment.set('fraisInscId', f.filter(function (x) { return x.categorie === 'INSCRIPTION'; })[0].fraisId); pm.environment.set('fraisLaboId', f.filter(function (x) { return x.libelle === 'Frais de laboratoire'; })[0].fraisId); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/paiements/guichet?matricule={{matricule}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements",
+                "guichet"
+              ],
+              "query": [
+                {
+                  "value": "{{matricule}}",
+                  "key": "matricule"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "09 - Inscription : 50 USD en especes (le minerval reste du : retard sur la tranche 1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Validee', function () { pm.expect(j.statut).to.eql('VALIDE'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "tb1-{{suffixe}}",
+                "key": "Idempotency-Key"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/paiements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"matricule\": \"{{matricule}}\",\r\n  \"mode\": \"ESPECES\",\r\n  \"fraisId\": \"{{fraisInscId}}\",\r\n  \"devise\": \"USD\",\r\n  \"montant\": 50\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "10 - Un compte bancaire en USD",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('compteUsdId', j.donnees[0].id); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/comptes-bancaires?devise=USD&actif=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "comptes-bancaires"
+              ],
+              "query": [
+                {
+                  "value": "USD",
+                  "key": "devise"
+                },
+                {
+                  "value": "true",
+                  "key": "actif"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "11 - Depot bancaire de 40 USD : EN ATTENTE de verification",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('En attente', function () { pm.expect(j.statut).to.eql('EN_ATTENTE'); });",
+                  "if (j) { pm.environment.set('paiementAttenteId', String(j.id)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "tb2-{{suffixe}}",
+                "key": "Idempotency-Key"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/paiements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"mode\": \"BANQUE\",\r\n  \"devise\": \"USD\",\r\n  \"fraisId\": \"{{fraisLaboId}}\",\r\n  \"montant\": 40,\r\n  \"reference\": \"TB-{{suffixe}}\",\r\n  \"matricule\": \"{{matricule}}\",\r\n  \"compteBancaireId\": \"{{compteUsdId}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "12 - Categories de depenses",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('catAutresId', String(j.filter(function (c) { return c.libelle === 'Autres'; })[0].id)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses",
+                "categories"
+              ]
+            }
+          }
+        },
+        {
+          "name": "13 - Depense de 15 USD : EN ATTENTE de validation",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('En attente', function () { pm.expect(j.statut).to.eql('EN_ATTENTE'); });",
+                  "if (j) { pm.environment.set('depenseAttenteId', String(j.id)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              },
+              {
+                "value": "tb3-{{suffixe}}",
+                "key": "Idempotency-Key"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"libelle\": \"Depense test tableau de bord\",\r\n  \"devise\": \"USD\",\r\n  \"beneficiaire\": \"Fournisseur Test\",\r\n  \"montant\": 15,\r\n  \"mode\": \"ESPECES\",\r\n  \"categorieId\": \"{{catAutresId}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "14 - Connexion dg.demo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('dgToken', j.jetonAcces); pm.environment.set('dgExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"identifiant\": \"dg.demo\",\r\n  \"motDePasse\": \"Essap@Dev2026\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "15 - Identifiant de lInstitut DEMO-LOCAL",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('institutDemoId', String(j.donnees[0].id)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/instituts?q=DEMO-LOCAL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "instituts"
+              ],
+              "query": [
+                {
+                  "value": "DEMO-LOCAL",
+                  "key": "q"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "B. Tableau de bord",
+      "item": [
+        {
+          "name": "16 - Le tableau de bord (DG)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Date du jour, annee scolaire, institut', function () { pm.expect(j.date).to.eql(pm.environment.get('aujourdhui')); pm.expect(j.anneeScolaire.libelle).to.be.a('string'); pm.expect(j.institut.nom).to.be.a('string'); pm.environment.set('institutNomLocal', j.institut.nom); });",
+                  "pm.test('Taux de change courant : 2900', function () { pm.expect(j.taux.courant).to.eql('2900.000000'); pm.expect(j.taux.depuis).to.be.a('string'); });",
+                  "pm.test('Soldes : par poche, solde = entrees - sorties', function () { pm.expect(j.soldes.totaux.length).to.be.at.least(1); pm.expect(j.soldes.poches.every(function (p) { return Math.abs(Number(p.solde) - (Number(p.entrees) - Number(p.sorties))) < 0.005; })).to.eql(true); });",
+                  "pm.test('Aujourdhui : au moins le paiement de 50 USD', function () { var u = j.aujourdhui.parDevise.filter(function (d) { return d.devise === 'USD'; })[0]; pm.expect(j.aujourdhui.operations).to.be.at.least(1); pm.expect(Number(u.recettes)).to.be.at.least(50); });",
+                  "pm.test('Le mois contient aujourdhui', function () { pm.expect(Number(j.moisEnCours.consolide.recettes) + 0.011).to.be.at.least(Number(j.aujourdhui.consolide.recettes)); pm.expect(j.moisEnCours.du.slice(8)).to.eql('01'); pm.expect(j.moisEnCours.au).to.eql(pm.environment.get('aujourdhui')); });",
+                  "pm.test('14 jours : de J-13 a aujourdhui, le dernier point = aujourdhui', function () { var f = j.flux14Jours; pm.expect(f.length).to.eql(14); pm.expect(f[0].cle).to.eql(pm.environment.get('ilYa13')); pm.expect(f[13].cle).to.eql(pm.environment.get('aujourdhui')); pm.expect(f[13].recettes.equivalentUsd).to.eql(j.aujourdhui.consolide.recettes); pm.expect(f[13].depenses.equivalentUsd).to.eql(j.aujourdhui.consolide.depenses); });",
+                  "pm.test('La repartition par mode retombe sur le total du mois', function () { function s(l) { return l.reduce(function (t, x) { return t + Number(x.equivalentUsd); }, 0); } pm.expect(Math.abs(s(j.moisEnCours.recettesParMode) - Number(j.moisEnCours.consolide.recettes))).to.be.below(0.011); pm.expect(Math.abs(s(j.moisEnCours.depensesParMode) - Number(j.moisEnCours.consolide.depenses))).to.be.below(0.011); });",
+                  "pm.test('Impayes : la classe L1 a un etudiant en retard (100 USD) et au moins 300 USD de reste', function () { var l = j.impayes.parClasse.filter(function (c) { return c.classe.indexOf('L1') === 0; })[0]; pm.expect(l.etudiantsEnRetard).to.be.at.least(1); pm.expect(Number(l.retardUsd)).to.be.at.least(100); pm.expect(Number(l.resteUsd)).to.be.at.least(300); });",
+                  "pm.test('Impayes : les totaux sont la somme des classes', function () { var p = j.impayes.parClasse; function s(k) { return p.reduce(function (t, c) { return t + Number(c[k]); }, 0); } pm.expect(s('etudiants')).to.eql(j.impayes.totaux.etudiants); pm.expect(Math.abs(s('resteUsd') - Number(j.impayes.totaux.resteUsd))).to.be.below(0.011); pm.expect(Math.abs(s('retardUsd') - Number(j.impayes.totaux.retardUsd))).to.be.below(0.011); });",
+                  "pm.test('Echeances : triees, dans les 30 jours, montants positifs', function () { var h = j.impayes.horizonJours; pm.expect(h).to.eql(30); var deb = Date.parse(pm.environment.get('aujourdhui') + 'T00:00:00Z'); var ok = j.impayes.echeances.every(function (e, i, a) { var t = Date.parse(e.date + 'T00:00:00Z'); return t >= deb && t <= deb + h * 86400000 && Number(e.montant) > 0 && e.etudiants >= 1 && (i === 0 || a[i - 1].date <= e.date); }); pm.expect(ok).to.eql(true); });",
+                  "pm.test('Alertes : un paiement et une depense en attente, cloture, soldes negatifs', function () { var a = j.alertes; pm.expect(a.paiementsEnAttente.nombre).to.be.at.least(1); var u = a.paiementsEnAttente.parDevise.filter(function (d) { return d.devise === 'USD'; })[0]; pm.expect(Number(u.montant)).to.be.at.least(40); pm.expect(a.depensesEnAttente.nombre).to.be.at.least(1); pm.expect(a.clotureEnRetard).to.be.a('boolean'); pm.expect(a).to.have.property('derniereCloture'); pm.expect(a.soldesNegatifs).to.be.an('array'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tresorerie/tableau-de-bord",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tresorerie",
+                "tableau-de-bord"
+              ]
+            }
+          }
+        },
+        {
+          "name": "17 - Echeances a 120 jours",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Horizon de 120 jours, echeances dans la fenetre', function () { var h = j.impayes.horizonJours; pm.expect(h).to.eql(120); var deb = Date.parse(pm.environment.get('aujourdhui') + 'T00:00:00Z'); pm.expect(j.impayes.echeances.every(function (e) { var t = Date.parse(e.date + 'T00:00:00Z'); return t >= deb && t <= deb + h * 86400000; })).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tresorerie/tableau-de-bord?jours=120",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tresorerie",
+                "tableau-de-bord"
+              ],
+              "query": [
+                {
+                  "value": "120",
+                  "key": "jours"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "18 - 3 jours (trop court) = 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tresorerie/tableau-de-bord?jours=3",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tresorerie",
+                "tableau-de-bord"
+              ],
+              "query": [
+                {
+                  "value": "3",
+                  "key": "jours"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "19 - 500 jours (trop long) = 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tresorerie/tableau-de-bord?jours=500",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tresorerie",
+                "tableau-de-bord"
+              ],
+              "query": [
+                {
+                  "value": "500",
+                  "key": "jours"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "20 - Nombre de jours invalide = 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tresorerie/tableau-de-bord?jours=abc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tresorerie",
+                "tableau-de-bord"
+              ],
+              "query": [
+                {
+                  "value": "abc",
+                  "key": "jours"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "C. Flux",
+      "item": [
+        {
+          "name": "21 - Le journal : 5 lignes, avec les totaux par devise",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Cinq lignes au plus, avec leurs champs', function () { pm.expect(j.donnees.length).to.be.at.most(5); var m = j.donnees[0]; ['id', 'operationLe', 'sens', 'type', 'montant', 'devise', 'mode', 'libelle'].forEach(function (k) { pm.expect(m).to.have.property(k); }); });",
+                  "pm.test('Totaux : USD puis FC', function () { pm.expect(j.totaux.map(function (t) { return t.devise; })).to.eql(['USD', 'FC']); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tresorerie/flux?limite=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tresorerie",
+                "flux"
+              ],
+              "query": [
+                {
+                  "value": "5",
+                  "key": "limite"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "22 - Filtre : les encaissements",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Tous des encaissements, en entree', function () { pm.expect(j.donnees.length).to.be.above(0); pm.expect(j.donnees.every(function (m) { return m.type === 'ENCAISSEMENT' && m.sens === 'ENTREE'; })).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tresorerie/flux?type=ENCAISSEMENT&limite=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tresorerie",
+                "flux"
+              ],
+              "query": [
+                {
+                  "value": "ENCAISSEMENT",
+                  "key": "type"
+                },
+                {
+                  "value": "50",
+                  "key": "limite"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "23 - Filtre : les sorties en USD",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Toutes en sortie et en USD', function () { pm.expect(j.donnees.every(function (m) { return m.sens === 'SORTIE' && m.devise === 'USD'; })).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tresorerie/flux?sens=SORTIE&devise=USD&limite=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tresorerie",
+                "flux"
+              ],
+              "query": [
+                {
+                  "value": "SORTIE",
+                  "key": "sens"
+                },
+                {
+                  "value": "USD",
+                  "key": "devise"
+                },
+                {
+                  "value": "50",
+                  "key": "limite"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "24 - Recherche par matricule : le paiement de 50 USD",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Toutes les lignes concernent ce matricule', function () { pm.expect(j.pagination.total).to.be.at.least(1); pm.expect(j.donnees.every(function (m) { return m.libelle.indexOf(pm.environment.get('matricule')) >= 0; })).to.eql(true); });",
+                  "pm.test('Lencaissement de 50.00 USD est la, rattache a son paiement', function () { var e = j.donnees.filter(function (m) { return m.montant === '50.00' && m.devise === 'USD' && m.type === 'ENCAISSEMENT'; })[0]; pm.expect(e.paiementId).to.be.a('string'); pm.expect(e.depenseId).to.eql(null); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tresorerie/flux?q={{matricule}}&limite=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tresorerie",
+                "flux"
+              ],
+              "query": [
+                {
+                  "value": "{{matricule}}",
+                  "key": "q"
+                },
+                {
+                  "value": "50",
+                  "key": "limite"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "25 - Les totaux couvrent toute la selection du jour",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Net = entrees - sorties', function () { var t = j.totaux.filter(function (x) { return x.devise === 'USD'; })[0]; pm.expect(Math.abs(Number(t.entrees) - Number(t.sorties) - Number(t.net))).to.be.below(0.011); });",
+                  "pm.test('Si une seule page : la somme des lignes (signees) = le net', function () { var t = j.totaux.filter(function (x) { return x.devise === 'USD'; })[0]; if (j.pagination.total <= 100) { var net = j.donnees.reduce(function (s, m) { return s + (m.sens === 'ENTREE' ? 1 : -1) * Number(m.montant); }, 0); pm.expect(Math.abs(net - Number(t.net))).to.be.below(0.011); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tresorerie/flux?du={{aujourdhui}}&au={{aujourdhui}}&devise=USD&limite=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tresorerie",
+                "flux"
+              ],
+              "query": [
+                {
+                  "value": "{{aujourdhui}}",
+                  "key": "du"
+                },
+                {
+                  "value": "{{aujourdhui}}",
+                  "key": "au"
+                },
+                {
+                  "value": "USD",
+                  "key": "devise"
+                },
+                {
+                  "value": "100",
+                  "key": "limite"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "26 - Type inconnu = 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tresorerie/flux?type=VOL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tresorerie",
+                "flux"
+              ],
+              "query": [
+                {
+                  "value": "VOL",
+                  "key": "type"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "27 - Date invalide = 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tresorerie/flux?du=hier",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tresorerie",
+                "flux"
+              ],
+              "query": [
+                {
+                  "value": "hier",
+                  "key": "du"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "D. Nettoyage",
+      "item": [
+        {
+          "name": "28 - Le Budget annule le depot en attente",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('budgetToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('budgetExpire'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Annule', function () { pm.expect(j.statut).to.eql('ANNULE'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/paiements/{{paiementAttenteId}}/annuler",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements",
+                "{{paiementAttenteId}}",
+                "annuler"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"motif\": \"Nettoyage du test du tableau de bord\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "29 - Le Budget annule la depense en attente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Annulee', function () { pm.expect(j.statut).to.eql('ANNULEE'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/depenses/{{depenseAttenteId}}/annuler",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "depenses",
+                "{{depenseAttenteId}}",
+                "annuler"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"motif\": \"Nettoyage du test du tableau de bord\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "E. Roles",
+      "item": [
+        {
+          "name": "30 - Le Budget ne voit PAS le tableau de bord = 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tresorerie/tableau-de-bord",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tresorerie",
+                "tableau-de-bord"
+              ]
+            }
+          }
+        },
+        {
+          "name": "31 - Le Budget ne voit PAS les flux = 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tresorerie/flux",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tresorerie",
+                "flux"
+              ]
+            }
+          }
+        },
+        {
+          "name": "32 - Le SGAC voit le tableau de bord",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('sgacToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('sgacExpire'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Impayes et soldes presents', function () { pm.expect(j.impayes.parClasse).to.be.an('array'); pm.expect(j.soldes.poches).to.be.an('array'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tresorerie/tableau-de-bord",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tresorerie",
+                "tableau-de-bord"
+              ]
+            }
+          }
+        },
+        {
+          "name": "33 - Le SGAC voit les flux",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tresorerie/flux?limite=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tresorerie",
+                "flux"
+              ],
+              "query": [
+                {
+                  "value": "5",
+                  "key": "limite"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "34 - SANS jeton = 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 401', function () { pm.response.to.have.status(401); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tresorerie/tableau-de-bord",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tresorerie",
+                "tableau-de-bord"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "F. Isolation",
+      "item": [
+        {
+          "name": "35 - Connexion sgac.demob",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('demobToken', j.jetonAcces); pm.environment.set('demobExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"identifiant\": \"sgac.demob\",\r\n  \"motDePasse\": \"Essap@Dev2026\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "36 - Le tableau de bord de DEMO-B est celui de DEMO-B",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Un autre institut', function () { pm.expect(j.institut.nom).to.not.eql(pm.environment.get('institutNomLocal')); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tresorerie/tableau-de-bord",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tresorerie",
+                "tableau-de-bord"
+              ]
+            }
+          }
+        },
+        {
+          "name": "37 - Les flux de DEMO-B ne contiennent rien de DEMO-LOCAL",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Aucune ligne', function () { pm.expect(j.pagination.total).to.eql(0); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tresorerie/flux?q={{matricule}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tresorerie",
+                "flux"
+              ],
+              "query": [
+                {
+                  "value": "{{matricule}}",
+                  "key": "q"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
