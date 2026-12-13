@@ -161,7 +161,7 @@ export class RapportsService {
   }
 
   /** Lit le journal de caisse de la période, et l'historique des taux pour convertir les FC en USD. */
-  private async charger(institutId: number, p: Periode) {
+  async charger(institutId: number, p: Periode) {
     const [institut, lignes, taux] = await Promise.all([
       this.prisma.institut.findFirst({ where: { id: institutId }, select: { nom: true, sigle: true } }),
       this.prisma.mouvementCaisse.findMany({

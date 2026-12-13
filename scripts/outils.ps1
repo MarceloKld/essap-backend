@@ -1,9 +1,13 @@
 # Outils de modification de fichiers : chaque fonction refuse d'agir si le texte cherché n'est pas trouvé EXACTEMENT une fois.
+# « déjà fait » (en jaune) n'est affiché que si la modification est RÉELLEMENT présente.
 function Remplacer-Unique([string]$chemin, [string]$ancien, [string]$nouveau) {
     $complet = (Resolve-Path $chemin).Path
     $utf8 = New-Object System.Text.UTF8Encoding($false)
     $t = [System.IO.File]::ReadAllText($complet, $utf8)
-    if ($t.Contains($nouveau)) { Write-Host "déjà fait : $($nouveau.Split("`n")[0])" -ForegroundColor Yellow; return }
+    # Le nouveau texte contient l'ancien : il est présent si on le retrouve en entier.
+    # Sinon (il est indépendant de l'ancien, ou en est une partie) : il est présent si on le retrouve ET que l'ancien a disparu.
+    $fait = if ($nouveau.Contains($ancien)) { $t.Contains($nouveau) } else { $t.Contains($nouveau) -and -not $t.Contains($ancien) }
+    if ($fait) { Write-Host "déjà fait : $($nouveau.Split("`n")[0])" -ForegroundColor Yellow; return }
     $n = ([regex]::Matches($t, [regex]::Escape($ancien))).Count
     if ($n -ne 1) { Write-Host "ECHEC $chemin : texte trouvé $n fois (attendu : 1) -> $ancien" -ForegroundColor Red; return }
     [System.IO.File]::WriteAllText($complet, $t.Replace($ancien, $nouveau), $utf8)
