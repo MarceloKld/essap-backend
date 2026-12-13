@@ -1,0 +1,1911 @@
+{
+  "info": {
+    "name": "ESSAP - Tests B7a (parcours et dettes)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "bearer": [
+      {
+        "value": "{{accessToken}}",
+        "type": "string",
+        "key": "token"
+      }
+    ],
+    "type": "bearer"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "exec": [
+          "// À coller dans : collection > Scripts > Pre-request",
+          "// Avant CHAQUE requête : rafraîchit le jeton d'accès s'il est expiré (ou proche de l'être).",
+          "var sansJeton = ['/auth/connexion', '/auth/connexion-etudiant', '/auth/rafraichir', '/auth/deconnexion', '/sante'];",
+          "var chemin = pm.request.url.getPath();",
+          "var ignorer = sansJeton.some(function (c) { return chemin.endsWith(c); }) || chemin.indexOf('/public/') !== -1;",
+          "var expire = Number(pm.environment.get('accessExpireAt') || 0);",
+          "",
+          "if (!ignorer && Date.now() > expire - 30000) {",
+          "  pm.sendRequest({ url: pm.environment.get('baseUrl') + '/api/v1/auth/rafraichir', method: 'POST' }, function (err, res) {",
+          "    if (!err && res.code === 200) {",
+          "      var j = res.json();",
+          "      pm.environment.set('accessToken', j.jetonAcces);",
+          "      pm.environment.set('accessExpireAt', String(Date.now() + j.expireDansSecondes * 1000));",
+          "    }",
+          "  });",
+          "}"
+        ],
+        "type": "text/javascript"
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "exec": [
+          "// À coller dans : collection > Scripts > Post-response",
+          "// Après CHAQUE requête : si la réponse contient un jeton d'accès, on le range dans l'environnement.",
+          "if (pm.response.code === 200) {",
+          "  try {",
+          "    var j = pm.response.json();",
+          "    if (j && j.jetonAcces) {",
+          "      pm.environment.set('accessToken', j.jetonAcces);",
+          "      pm.environment.set('accessExpireAt', String(Date.now() + j.expireDansSecondes * 1000));",
+          "    }",
+          "  } catch (e) { /* la réponse n'est pas du JSON : on ignore */ }",
+          "}"
+        ],
+        "type": "text/javascript"
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "A. Preparation",
+      "item": [
+        {
+          "name": "01 - Connexion budget.demo",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.environment.set('suffixe', String(Date.now()).slice(-8));"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('budgetToken', j.jetonAcces); pm.environment.set('budgetExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"identifiant\": \"budget.demo\",\r\n  \"motDePasse\": \"Essap@Dev2026\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "02 - Connexion sgac.demo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('sgacToken', j.jetonAcces); pm.environment.set('sgacExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"identifiant\": \"sgac.demo\",\r\n  \"motDePasse\": \"Essap@Dev2026\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "03 - Connexion dg.demo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('dgToken', j.jetonAcces); pm.environment.set('dgExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"identifiant\": \"dg.demo\",\r\n  \"motDePasse\": \"Essap@Dev2026\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "04 - Identifiant de lInstitut DEMO-LOCAL",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('institutDemoId', String(j.donnees[0].id)); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/instituts?q=DEMO-LOCAL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "instituts"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "DEMO-LOCAL"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "B. Liste des debiteurs",
+      "item": [
+        {
+          "name": "05 - Les deux debiteurs de test, du plus endette au moins endette",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('sgacToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('sgacExpire'));"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Deux debiteurs, DM250902 (le plus endette) en premier', function () { var d = j.donnees; pm.expect(j.pagination.total).to.eql(2); pm.expect(d[0].matricule).to.eql('DM250902'); pm.expect(d[1].matricule).to.eql('DM250901'); ['etudiantId', 'matricule', 'nom', 'resteUsd', 'resteFc', 'resteEquivalentUsd', 'retardUsd', 'enRetard', 'annees'].forEach(function (k) { pm.expect(d[0]).to.have.property(k); }); });",
+                  "pm.test('DM250902 : 2025-2026 = 350 USD dus dont 300 en retard, et la dette de lannee en cours', function () { var d2 = j.donnees[0]; pm.expect(d2.annees.length).to.eql(2); var a = d2.annees.filter(function (x) { return x.annee === '2025-2026'; })[0]; pm.expect(a.resteUsd).to.eql('350.00'); pm.expect(a.retardUsd).to.eql('300.00'); pm.expect(a.classe).to.eql('L1'); pm.expect(Number(d2.resteUsd)).to.be.at.least(730); });",
+                  "pm.test('DM250901 : une seule annee, tout est en retard', function () { var d1 = j.donnees[1]; pm.expect(d1.annees.length).to.eql(1); pm.expect(d1.annees[0].annee).to.eql('2025-2026'); pm.expect(Number(d1.resteUsd)).to.be.at.most(300); pm.expect(Number(d1.resteUsd)).to.be.above(0); pm.expect(d1.retardUsd).to.eql(d1.resteUsd); pm.expect(d1.enRetard).to.eql(true); });",
+                  "pm.test('Les totaux couvrent la selection', function () { var s = j.donnees.reduce(function (x, r) { return x + Number(r.resteUsd); }, 0); pm.expect(Math.abs(s - Number(j.totaux.resteUsd))).to.be.below(0.011); pm.expect(j.totaux.debiteurs).to.eql(2); pm.expect(j.fcNonConverti).to.be.a('boolean'); pm.expect(j.annees).to.include('2025-2026'); });",
+                  "if (j) { pm.environment.set('dette2Id', j.donnees[0].etudiantId); pm.environment.set('dette1Id', j.donnees[1].etudiantId); var a = j.donnees[0].annees.filter(function (x) { return x.annee === '2025-2026'; })[0]; pm.environment.set('annee2025Id', String(a.anneeId)); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dettes?q=DM2509",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dettes"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "DM2509"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "06 - Filtre sur une annee : seules les dettes de 2025-2026",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Deux debiteurs, une annee chacun, DM250902 : 350.00', function () { pm.expect(j.pagination.total).to.eql(2); pm.expect(j.donnees.every(function (r) { return r.annees.length === 1 && r.annees[0].annee === '2025-2026'; })).to.eql(true); pm.expect(j.donnees[0].matricule).to.eql('DM250902'); pm.expect(j.donnees[0].resteUsd).to.eql('350.00'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dettes?anneeId={{annee2025Id}}&q=DM2509",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dettes"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{annee2025Id}}"
+                },
+                {
+                  "key": "q",
+                  "value": "DM2509"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "07 - En retard : les deux",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Deux', function () { pm.expect(j.pagination.total).to.eql(2); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dettes?enRetard=true&q=DM2509",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dettes"
+              ],
+              "query": [
+                {
+                  "key": "enRetard",
+                  "value": "true"
+                },
+                {
+                  "key": "q",
+                  "value": "DM2509"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "08 - Pas en retard : aucun",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Aucun', function () { pm.expect(j.pagination.total).to.eql(0); pm.expect(j.totaux.debiteurs).to.eql(0); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dettes?enRetard=false&q=DM2509",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dettes"
+              ],
+              "query": [
+                {
+                  "key": "enRetard",
+                  "value": "false"
+                },
+                {
+                  "key": "q",
+                  "value": "DM2509"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "09 - Minimum 700 USD : seulement DM250902",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Un seul', function () { pm.expect(j.pagination.total).to.eql(1); pm.expect(j.donnees[0].matricule).to.eql('DM250902'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dettes?minimum=700&q=DM2509",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dettes"
+              ],
+              "query": [
+                {
+                  "key": "minimum",
+                  "value": "700"
+                },
+                {
+                  "key": "q",
+                  "value": "DM2509"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "10 - Minimum 100000 USD : personne",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Aucun', function () { pm.expect(j.pagination.total).to.eql(0); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dettes?minimum=100000&q=DM2509",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dettes"
+              ],
+              "query": [
+                {
+                  "key": "minimum",
+                  "value": "100000"
+                },
+                {
+                  "key": "q",
+                  "value": "DM2509"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "11 - Classe L1 en 2025-2026 : les deux",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Deux', function () { pm.expect(j.pagination.total).to.eql(2); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dettes?classeCode=L1&anneeId={{annee2025Id}}&q=DM2509",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dettes"
+              ],
+              "query": [
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                },
+                {
+                  "key": "anneeId",
+                  "value": "{{annee2025Id}}"
+                },
+                {
+                  "key": "q",
+                  "value": "DM2509"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "12 - Classe L2 en 2025-2026 : personne",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Aucun', function () { pm.expect(j.pagination.total).to.eql(0); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dettes?classeCode=L2&anneeId={{annee2025Id}}&q=DM2509",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dettes"
+              ],
+              "query": [
+                {
+                  "key": "classeCode",
+                  "value": "L2"
+                },
+                {
+                  "key": "anneeId",
+                  "value": "{{annee2025Id}}"
+                },
+                {
+                  "key": "q",
+                  "value": "DM2509"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "13 - Pagination : une ligne par page, total 2",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Une ligne, mais les totaux couvrent les deux', function () { pm.expect(j.donnees.length).to.eql(1); pm.expect(j.pagination.total).to.eql(2); pm.expect(j.totaux.debiteurs).to.eql(2); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dettes?limite=1&q=DM2509",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dettes"
+              ],
+              "query": [
+                {
+                  "key": "limite",
+                  "value": "1"
+                },
+                {
+                  "key": "q",
+                  "value": "DM2509"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "14 - Tri par nom : DM250901 (Abondji) d abord",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Ordre alphabetique', function () { pm.expect(j.donnees[0].matricule).to.eql('DM250901'); pm.expect(j.donnees[1].matricule).to.eql('DM250902'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dettes?tri=nom&q=DM2509",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dettes"
+              ],
+              "query": [
+                {
+                  "key": "tri",
+                  "value": "nom"
+                },
+                {
+                  "key": "q",
+                  "value": "DM2509"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "15 - Tri inconnu = 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dettes?tri=xyz",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dettes"
+              ],
+              "query": [
+                {
+                  "key": "tri",
+                  "value": "xyz"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "16 - Minimum negatif = 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dettes?minimum=-5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dettes"
+              ],
+              "query": [
+                {
+                  "key": "minimum",
+                  "value": "-5"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "17 - Annee inconnue = 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dettes?anneeId=999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dettes"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "999999"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "C. Resume",
+      "item": [
+        {
+          "name": "18 - Le resume : par annee et cumul des annees precedentes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Lannee 2025-2026 : au moins les deux debiteurs de test, cloturee', function () { var a = j.annees.filter(function (x) { return x.annee === '2025-2026'; })[0]; pm.expect(a.estCloturee).to.eql(true); pm.expect(a.etudiantsAvecDette).to.be.at.least(2); pm.expect(Number(a.resteUsd)).to.be.at.least(350); pm.expect(a.etudiantsEnRetard).to.be.at.least(2); });",
+                  "pm.test('Cumul des annees precedentes et total coherents', function () { pm.expect(j.anterieures.etudiantsAvecDette).to.be.at.least(2); pm.expect(j.total.etudiantsAvecDette).to.be.at.least(j.anterieures.etudiantsAvecDette); pm.expect(Number(j.total.resteUsd)).to.be.at.least(Number(j.anterieures.resteUsd)); pm.expect(j.fcNonConverti).to.be.a('boolean'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dettes/resume",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dettes",
+                "resume"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "D. Detail et parcours",
+      "item": [
+        {
+          "name": "19 - La dette de DM250902, annee par annee",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Deux annees, la premiere clôturee : 350 USD dont 300 en retard', function () { var a = j.annees; pm.expect(a.length).to.eql(2); pm.expect(a[0].annee).to.eql('2025-2026'); pm.expect(a[0].estCloturee).to.eql(true); pm.expect(a[0].reste.usd).to.eql('350.00'); pm.expect(a[0].retard.usd).to.eql('300.00'); pm.expect(a[1].estActive).to.eql(true); pm.expect(a[1].classe.code).to.eql('L2'); });",
+                  "pm.test('Minerval L1 : 3 tranches toutes en retard ; inscription : 50 sans retard (pas de date)', function () { var f = j.annees[0].frais; var m = f.filter(function (x) { return x.libelle === 'Minerval L1'; })[0]; pm.expect(m.reste).to.eql('300.00'); pm.expect(m.retard).to.eql('300.00'); pm.expect(m.lignes.length).to.eql(3); pm.expect(m.lignes.every(function (l) { return l.etat === 'EN_RETARD'; })).to.eql(true); var i = f.filter(function (x) { return x.libelle.indexOf('nscription') >= 0; })[0]; pm.expect(i.reste).to.eql('50.00'); pm.expect(i.retard).to.eql('0.00'); });",
+                  "pm.test('Total : au moins 730 USD', function () { pm.expect(Number(j.total.reste.usd)).to.be.at.least(730); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dettes/etudiant/{{dette2Id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dettes",
+                "etudiant",
+                "{{dette2Id}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "20 - La dette de DM250901 : repris, donc aucun frais dentree",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Une annee, type IMPORTE, le seul frais est le minerval', function () { pm.expect(j.annees.length).to.eql(1); pm.expect(j.annees[0].type).to.eql('IMPORTE'); pm.expect(j.annees[0].frais.length).to.eql(1); pm.expect(j.annees[0].frais[0].libelle).to.eql('Minerval L1'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dettes/etudiant/{{dette1Id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dettes",
+                "etudiant",
+                "{{dette1Id}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "21 - Le parcours de DM250902 : decision, classe, finances",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Etudiant et resume', function () { pm.expect(j.etudiant.matricule).to.eql('DM250902'); pm.expect(j.resume.anneesSuivies).to.eql(2); pm.expect(j.resume.derniereClasse).to.eql('L2'); pm.expect(j.resume.redoublements).to.eql(0); pm.expect(Number(j.resume.detteTotale.usd)).to.be.at.least(730); pm.expect(j.etudiant).to.have.property('photoMiniatureUrl'); });",
+                  "pm.test('2025-2026 : L1, inscription, clôturee, 350 USD restent dus', function () { var a = j.annees[0]; pm.expect(a.annee).to.eql('2025-2026'); pm.expect(a.classe.code).to.eql('L1'); pm.expect(a.type).to.eql('INSCRIPTION'); pm.expect(a.estCloturee).to.eql(true); pm.expect(a.annulee).to.eql(false); var u = a.finances.parDevise.filter(function (d) { return d.devise === 'USD'; })[0]; pm.expect(u.du).to.eql('350.00'); pm.expect(u.paye).to.eql('0.00'); pm.expect(u.reste).to.eql('350.00'); });",
+                  "pm.test('2026-2027 : L2, reinscription avec decision PASSAGE, annee active', function () { var b = j.annees[1]; pm.expect(b.classe.code).to.eql('L2'); pm.expect(b.type).to.eql('REINSCRIPTION'); pm.expect(b.decision).to.eql('PASSAGE'); pm.expect(b.estActive).to.eql(true); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/parcours/{{dette2Id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "parcours",
+                "{{dette2Id}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "22 - Le parcours de DM250901 : une annee, repris",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Une annee, IMPORTE', function () { pm.expect(j.annees.length).to.eql(1); pm.expect(j.annees[0].type).to.eql('IMPORTE'); pm.expect(j.resume.derniereClasse).to.eql('L1'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/parcours/{{dette1Id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "parcours",
+                "{{dette1Id}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "23 - Parcours dun etudiant inconnu = 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/parcours/00000000-0000-4000-8000-000000000000",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "parcours",
+                "00000000-0000-4000-8000-000000000000"
+              ]
+            }
+          }
+        },
+        {
+          "name": "24 - Identifiant mal forme = 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/parcours/pas-un-uuid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "parcours",
+                "pas-un-uuid"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "E. Le Budget encaisse une dette ancienne",
+      "item": [
+        {
+          "name": "25 - Le Budget voit les annees ou DM250902 doit de largent",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('budgetToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('budgetExpire'));"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('A des dettes, 2025-2026 : 350.00, cloturee, avec son identifiant', function () { pm.expect(j.aDesDettes).to.eql(true); pm.expect(j.etudiant.matricule).to.eql('DM250902'); var a = j.annees.filter(function (x) { return x.annee === '2025-2026'; })[0]; pm.expect(a.resteUsd).to.eql('350.00'); pm.expect(a.anneeId).to.be.a('number'); pm.expect(a.estCloturee).to.eql(true); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dettes/guichet?matricule=DM250902",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dettes",
+                "guichet"
+              ],
+              "query": [
+                {
+                  "key": "matricule",
+                  "value": "DM250902"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "26 - Pour DM250901 : une seule annee, la cloturee",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Une annee', function () { pm.expect(j.annees.length).to.eql(1); pm.expect(j.annees[0].annee).to.eql('2025-2026'); });",
+                  "if (j) { pm.environment.set('annee2025Id', String(j.annees[0].anneeId)); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dettes/guichet?matricule=DM250901",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dettes",
+                "guichet"
+              ],
+              "query": [
+                {
+                  "key": "matricule",
+                  "value": "DM250901"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "27 - Matricule inconnu = 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dettes/guichet?matricule=ZZ999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dettes",
+                "guichet"
+              ],
+              "query": [
+                {
+                  "key": "matricule",
+                  "value": "ZZ999999"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "28 - Le guichet de paiement, sans annee : DM250901 nest pas inscrit cette annee = 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/paiements/guichet?matricule=DM250901",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements",
+                "guichet"
+              ],
+              "query": [
+                {
+                  "key": "matricule",
+                  "value": "DM250901"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "29 - Le guichet de paiement pour LANNEE PASSEE",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Annee 2025-2026, repris donc inscription validee, minerval en retard', function () { var m = j.frais.filter(function (f) { return f.libelle === 'Minerval L1'; })[0]; pm.expect(j.annee).to.eql('2025-2026'); pm.expect(j.inscriptionValidee).to.eql(true); pm.expect(m.etat).to.eql('EN_RETARD'); pm.expect(Number(m.reste)).to.be.above(1); });",
+                  "if (j) { var m = j.frais.filter(function (f) { return f.libelle === 'Minerval L1'; })[0]; pm.environment.set('fraisAncienId', m.fraisId); pm.environment.set('resteAvant', m.reste); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/paiements/guichet?matricule=DM250901&anneeId={{annee2025Id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements",
+                "guichet"
+              ],
+              "query": [
+                {
+                  "key": "matricule",
+                  "value": "DM250901"
+                },
+                {
+                  "key": "anneeId",
+                  "value": "{{annee2025Id}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "30 - Payer 1 USD sur une ANNEE CLOTUREE : accepte",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Valide, 1.00 USD credite sur ce frais', function () { pm.expect(j.statut).to.eql('VALIDE'); pm.expect(j.montantFrais).to.eql('1.00'); pm.expect(j.frais.libelle).to.eql('Minerval L1'); });",
+                  "if (j) { pm.environment.set('paiementAncienId', String(j.id)); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "da1-{{suffixe}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/paiements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"devise\": \"USD\",\r\n  \"mode\": \"ESPECES\",\r\n  \"fraisId\": \"{{fraisAncienId}}\",\r\n  \"montant\": 1,\r\n  \"matricule\": \"DM250901\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "31 - Le reste a baisse de 1.00 exactement",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Reste avant - 1', function () { var m = j.frais.filter(function (f) { return f.libelle === 'Minerval L1'; })[0]; pm.expect(m.reste).to.eql((Number(pm.environment.get('resteAvant')) - 1).toFixed(2)); });",
+                  "if (j) { var m = j.frais.filter(function (f) { return f.libelle === 'Minerval L1'; })[0]; pm.environment.set('resteApres', m.reste); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/paiements/guichet?matricule=DM250901&anneeId={{annee2025Id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements",
+                "guichet"
+              ],
+              "query": [
+                {
+                  "key": "matricule",
+                  "value": "DM250901"
+                },
+                {
+                  "key": "anneeId",
+                  "value": "{{annee2025Id}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "32 - Son recu porte lannee 2025-2026",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Un recu pour lannee passee', function () { pm.expect(j.recus.length).to.eql(1); pm.expect(j.recus[0].contenu.annee).to.eql('2025-2026'); pm.expect(j.recus[0].contenu.frais.libelle).to.eql('Minerval L1'); pm.expect(j.recus[0].contenu.situation.resteFrais).to.eql(pm.environment.get('resteApres')); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/recus/mes-recus-du-jour?paiementId={{paiementAncienId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "recus",
+                "mes-recus-du-jour"
+              ],
+              "query": [
+                {
+                  "key": "paiementId",
+                  "value": "{{paiementAncienId}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "33 - La fiche de dette (SGAC) montre le meme reste",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('sgacToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('sgacExpire'));"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Meme reste que le guichet', function () { var m = j.annees[0].frais.filter(function (f) { return f.libelle === 'Minerval L1'; })[0]; pm.expect(m.reste).to.eql(pm.environment.get('resteApres')); pm.expect(m.paye).to.not.eql('0.00'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dettes/etudiant/{{dette1Id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dettes",
+                "etudiant",
+                "{{dette1Id}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "F. Roles",
+      "item": [
+        {
+          "name": "34 - Le Budget ne voit PAS la liste des debiteurs = 403",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('budgetToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('budgetExpire'));"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dettes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dettes"
+              ]
+            }
+          }
+        },
+        {
+          "name": "35 - Le Budget ne voit PAS le resume = 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dettes/resume",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dettes",
+                "resume"
+              ]
+            }
+          }
+        },
+        {
+          "name": "36 - Le Budget ne voit PAS la fiche de dette = 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dettes/etudiant/{{dette1Id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dettes",
+                "etudiant",
+                "{{dette1Id}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "37 - Le Budget ne voit PAS le parcours = 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/parcours/{{dette1Id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "parcours",
+                "{{dette1Id}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "38 - Le DG voit la liste (en choisissant linstitut)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('dgToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('dgExpire'));"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Deux', function () { pm.expect(j.pagination.total).to.eql(2); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Institut-Id",
+                "value": "{{institutDemoId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dettes?q=DM2509",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dettes"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "DM2509"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "39 - Le DG voit le resume",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Institut-Id",
+                "value": "{{institutDemoId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dettes/resume",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dettes",
+                "resume"
+              ]
+            }
+          }
+        },
+        {
+          "name": "40 - Le DG voit le parcours",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Institut-Id",
+                "value": "{{institutDemoId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/parcours/{{dette2Id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "parcours",
+                "{{dette2Id}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "41 - SANS jeton = 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 401', function () { pm.response.to.have.status(401); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dettes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dettes"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "G. Isolation",
+      "item": [
+        {
+          "name": "42 - Connexion sgac.demob",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('demobToken', j.jetonAcces); pm.environment.set('demobExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"identifiant\": \"sgac.demob\",\r\n  \"motDePasse\": \"Essap@Dev2026\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "43 - Les debiteurs de DEMO-LOCAL ne sont pas visibles",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Aucun', function () { pm.expect(j.pagination.total).to.eql(0); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dettes?q=DM2509",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dettes"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "DM2509"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "44 - Parcours dun autre institut = 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/parcours/{{dette2Id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "parcours",
+                "{{dette2Id}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "45 - Fiche de dette dun autre institut = 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dettes/etudiant/{{dette2Id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dettes",
+                "etudiant",
+                "{{dette2Id}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "46 - Guichet de dette dun autre institut = 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dettes/guichet?matricule=DM250902",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dettes",
+                "guichet"
+              ],
+              "query": [
+                {
+                  "key": "matricule",
+                  "value": "DM250902"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

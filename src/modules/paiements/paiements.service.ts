@@ -184,7 +184,7 @@ export class PaiementsService {
       },
     });
     if (!frais) throw new NotFoundException('Frais introuvable ou désactivé.');
-    if (frais.annee.estCloturee) throw new ConflictException('Année scolaire clôturée : elle est en lecture seule.');
+    // Une année clôturée reste PAYABLE : la dette d'une année passée doit pouvoir être réglée (seul le montant restant dû limite le paiement).
 
     if (dto.compteBancaireId) {
       const compte = await this.prisma.compteBancaire.findFirst({

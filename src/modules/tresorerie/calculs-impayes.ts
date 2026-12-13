@@ -1,15 +1,15 @@
 /**
- * IMPAYÉS ET ÉCHÉANCES : une fonction « pure » (ni base de données, ni réseau), donc vérifiable avec des exemples.
+ * IMPAYÉS ET ÉCHÉANCES : des fonctions « pures » (ni base de données, ni réseau), donc vérifiables avec des exemples.
  *
- * Elle applique EXACTEMENT les règles des reçus et de la situation d'un étudiant :
+ * Elles appliquent EXACTEMENT les règles des reçus et de la situation d'un étudiant :
  *  - seuls les frais ACADÉMIQUES de l'année comptent ;
  *  - le frais d'INSCRIPTION ne concerne que les nouveaux, celui de RÉINSCRIPTION que les réinscrits, aucun des deux pour un étudiant IMPORTÉ ;
  *  - seuls les paiements VALIDÉS réduisent la dette ; ils remplissent d'abord la tranche la plus ancienne ;
  *  - une tranche est en retard à partir du LENDEMAIN de sa date de fin.
  * Tout est en CENTIMES (nombres entiers).
  */
-import { centimesVersTexte, convertirCentimes, type CodeDevise } from '../../common/utils/argent.js';
-import { calculerSituation, lignesDuFrais, type TrancheArbre } from '../paiements/calculs-paiement.js';
+import { centimesVersTexte, convertirCentimes, decimalVersCentimes, type CodeDevise } from '../../common/utils/argent.js';
+import { calculerSituation, lignesDuFrais, type EtatLigne, type LigneSituation, type TrancheArbre } from '../paiements/calculs-paiement.js';
 
 const JOUR_MS = 86_400_000;
 
@@ -39,6 +39,94 @@ export interface EntreeImpayes {
   tauxCourant: number | null; // FC pour 1 USD
 }
 
+// ---------------------------------------------------------------------------------------
+//  Les tranches sont stockées « à plat » (parent_id) : on reconstruit l'arbre tranche -> sous-tranches
+// ---------------------------------------------------------------------------------------
+export interface TrancheBrute {
+  id: string;
+  parentId: string | null;
+  numero: number;
+  libelle: string;
+  montant: { toFixed(decimales?: number): string };
+  echeanceLe: Date | null;
+}
+
+export function arbreDeTranches(lignes: TrancheBrute[]): TrancheArbre[] {
+  const triees = [...lignes].sort((a, b) => a.numero - b.numero);
+  return triees
+    .filter((t) => t.parentId === null)
+    .map((racine) => ({
+      id: racine.id, numero: racine.numero, libelle: racine.libelle, montantCentimes: decimalVersCentimes(racine.montant), echeanceLe: racine.echeanceLe,
+      sousTranches: triees
+        .filter((s) => s.parentId === racine.id)
+        .map((s) => ({ id: s.id, numero: s.numero, libelle: s.libelle, montantCentimes: decimalVersCentimes(s.montant), echeanceLe: s.echeanceLe })),
+    }));
+}
+
+// ---------------------------------------------------------------------------------------
+//  LA RÈGLE « QUELS FRAIS CONCERNENT CET ÉTUDIANT ET OÙ EN EST-IL » : un seul endroit pour tout le logiciel
+// ---------------------------------------------------------------------------------------
+export interface FraisEtudiant {
+  fraisId: string;
+  libelle: string;
+  categorie: string;
+  devise: CodeDevise;
+  totalCentimes: number;
+  payeCentimes: number;
+  resteCentimes: number;
+  retardCentimes: number;
+  etat: EtatLigne;
+  lignes: LigneSituation[];
+}
+
+export function fraisDeLEtudiant(
+  ins: InscriptionImpayes,
+  frais: FraisImpayes[],
+  payeValide: Map<string, number>,
+  aujourdhui: Date,
+): FraisEtudiant[] {
+  const codeEntree = CODE_ENTREE[ins.type];
+  const resultat: FraisEtudiant[] = [];
+  for (const f of frais) {
+    const concerne = f.classeId !== null ? f.classeId === ins.classeId : f.filiereId !== null ? f.filiereId === ins.filiereId : true;
+    if (!concerne) continue;
+    const paye = payeValide.get(`${ins.etudiantId}|${f.id}`) ?? 0;
+    const estEntree = f.categorie === 'INSCRIPTION' || f.categorie === 'REINSCRIPTION';
+    if (estEntree && f.categorie !== codeEntree && paye === 0) continue; // ce frais d'entrée n'est pas le sien
+
+    const s = calculerSituation(lignesDuFrais(f.totalCentimes, f.tranches), paye, 0, aujourdhui);
+    resultat.push({
+      fraisId: f.id, libelle: f.libelle, categorie: f.categorie, devise: f.devise,
+      totalCentimes: s.totalCentimes, payeCentimes: s.payeCentimes, resteCentimes: s.resteCentimes, retardCentimes: s.retardCentimes,
+      etat: s.etat, lignes: s.lignes,
+    });
+  }
+  return resultat;
+}
+
+export interface TotauxDette { resteUsd: number; resteFc: number; retardUsd: number; retardFc: number }
+
+/** Ce qui reste dû et ce qui est en retard, par devise (on ne mélange jamais les devises). */
+export function totauxDette(frais: FraisEtudiant[]): TotauxDette {
+  const t: TotauxDette = { resteUsd: 0, resteFc: 0, retardUsd: 0, retardFc: 0 };
+  for (const f of frais) {
+    if (f.devise === 'USD') {
+      t.resteUsd += f.resteCentimes;
+      t.retardUsd += f.retardCentimes;
+    } else {
+      t.resteFc += f.resteCentimes;
+      t.retardFc += f.retardCentimes;
+    }
+  }
+  return t;
+}
+
+/** Équivalent en USD (en centimes) : les FC sont convertis au taux courant ; sans taux, seuls les USD comptent. */
+export const equivalentEnUsd = (usd: number, fc: number, taux: number | null): number => (taux ? usd + convertirCentimes(fc, 'FC', 'USD', taux) : usd);
+
+// ---------------------------------------------------------------------------------------
+//  IMPAYÉS PAR CLASSE ET ÉCHÉANCES À VENIR (tableau de bord)
+// ---------------------------------------------------------------------------------------
 export interface LigneImpayes {
   etudiants: number;
   etudiantsAvecDette: number;
@@ -70,11 +158,10 @@ function ajouter(c: Cumul, champ: 'reste' | 'retard', devise: CodeDevise, centim
 }
 
 function presenter(c: Cumul, taux: number | null): LigneImpayes {
-  const equivalent = (usd: number, fc: number): number => (taux ? usd + convertirCentimes(fc, 'FC', 'USD', taux) : usd);
   return {
     etudiants: c.etudiants, etudiantsAvecDette: c.avecDette, etudiantsEnRetard: c.enRetard,
-    resteUsd: centimesVersTexte(c.resteUsd), resteFc: centimesVersTexte(c.resteFc), resteEquivalentUsd: centimesVersTexte(equivalent(c.resteUsd, c.resteFc)),
-    retardUsd: centimesVersTexte(c.retardUsd), retardFc: centimesVersTexte(c.retardFc), retardEquivalentUsd: centimesVersTexte(equivalent(c.retardUsd, c.retardFc)),
+    resteUsd: centimesVersTexte(c.resteUsd), resteFc: centimesVersTexte(c.resteFc), resteEquivalentUsd: centimesVersTexte(equivalentEnUsd(c.resteUsd, c.resteFc, taux)),
+    retardUsd: centimesVersTexte(c.retardUsd), retardFc: centimesVersTexte(c.retardFc), retardEquivalentUsd: centimesVersTexte(equivalentEnUsd(c.retardUsd, c.retardFc, taux)),
   };
 }
 
@@ -90,37 +177,29 @@ export function calculerImpayes(e: EntreeImpayes): SyntheseImpayes {
     parClasse.set(ins.classeId, classe);
     classe.etudiants += 1;
     total.etudiants += 1;
-    const codeEntree = CODE_ENTREE[ins.type];
     let dette = false;
     let retard = false;
 
-    for (const f of e.frais) {
-      const concerne = f.classeId !== null ? f.classeId === ins.classeId : f.filiereId !== null ? f.filiereId === ins.filiereId : true;
-      if (!concerne) continue;
-      const paye = e.payeValide.get(`${ins.etudiantId}|${f.id}`) ?? 0;
-      const estEntree = f.categorie === 'INSCRIPTION' || f.categorie === 'REINSCRIPTION';
-      if (estEntree && f.categorie !== codeEntree && paye === 0) continue; // ce frais d'entrée n'est pas le sien
-
-      const s = calculerSituation(lignesDuFrais(f.totalCentimes, f.tranches), paye, 0, e.aujourdhui);
-      if (s.resteCentimes > 0) {
+    for (const fe of fraisDeLEtudiant(ins, e.frais, e.payeValide, e.aujourdhui)) {
+      if (fe.resteCentimes > 0) {
         dette = true;
-        ajouter(classe, 'reste', f.devise, s.resteCentimes);
-        ajouter(total, 'reste', f.devise, s.resteCentimes);
+        ajouter(classe, 'reste', fe.devise, fe.resteCentimes);
+        ajouter(total, 'reste', fe.devise, fe.resteCentimes);
       }
-      if (s.retardCentimes > 0) {
+      if (fe.retardCentimes > 0) {
         retard = true;
-        ajouter(classe, 'retard', f.devise, s.retardCentimes);
-        ajouter(total, 'retard', f.devise, s.retardCentimes);
+        ajouter(classe, 'retard', fe.devise, fe.retardCentimes);
+        ajouter(total, 'retard', fe.devise, fe.retardCentimes);
       }
 
       // Échéances à venir : une ligne non soldée dont la date de fin est aujourd'hui ou dans l'horizon
-      for (const l of s.lignes) {
+      for (const l of fe.lignes) {
         if (l.resteCentimes === 0 || !l.echeanceLe) continue;
         const t = l.echeanceLe.getTime();
         if (t < aujourdhui || t > fin) continue;
         const date = l.echeanceLe.toISOString().slice(0, 10);
-        const cle = `${date}|${f.libelle}|${l.libelle}|${f.devise}`;
-        const x = echeances.get(cle) ?? { date, frais: f.libelle, ligne: l.libelle, devise: f.devise, etudiants: 0, centimes: 0 };
+        const cle = `${date}|${fe.libelle}|${l.libelle}|${fe.devise}`;
+        const x = echeances.get(cle) ?? { date, frais: fe.libelle, ligne: l.libelle, devise: fe.devise, etudiants: 0, centimes: 0 };
         x.etudiants += 1;
         x.centimes += l.resteCentimes;
         echeances.set(cle, x);
