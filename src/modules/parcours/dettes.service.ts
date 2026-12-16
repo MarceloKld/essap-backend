@@ -51,7 +51,7 @@ export class DettesService {
   // =====================================================================
   //  LE CALCUL D'UNE ANNÉE (utilisé aussi par le parcours)
   // =====================================================================
-  async evaluerAnnee(institutId: number, anneeId: number, aujourdhui: Date, etudiantId?: string): Promise<EvaluationAnnee[]> {
+  async evaluerAnnee(institutId: number, anneeId: number, aujourdhui: Date, etudiantId?: string, instant?: Date): Promise<EvaluationAnnee[]> {
     const filtreEtudiant = etudiantId ? { etudiantId } : {};
     const [inscriptions, frais, sommes] = await Promise.all([
       this.prisma.inscription.findMany({
@@ -70,7 +70,7 @@ export class DettesService {
           tranches: { select: { id: true, parentId: true, numero: true, libelle: true, montant: true, echeanceLe: true } },
         },
       }),
-      this.prisma.paiement.groupBy({ by: ['etudiantId', 'fraisId'], where: { institutId, anneeId, statut: 'VALIDE', ...filtreEtudiant }, _sum: { montantFrais: true } }),
+      this.prisma.paiement.groupBy({ by: ['etudiantId', 'fraisId'], where: { institutId, anneeId, ...filtreEtudiant, ...(instant ? { valideLe: { lt: instant }, OR: [{ annuleLe: null }, { annuleLe: { gte: instant } }] } : { statut: 'VALIDE' as const }) }, _sum: { montantFrais: true } }),
     ]);
 
     const payeValide = new Map<string, number>();

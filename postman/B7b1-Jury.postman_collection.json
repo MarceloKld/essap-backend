@@ -1,0 +1,3859 @@
+{
+  "info": {
+    "name": "ESSAP - Tests B7b-1 (aide aux jurys : listes, seuils, statistiques, dette ancienne)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "bearer": [
+      {
+        "type": "string",
+        "key": "token",
+        "value": "{{accessToken}}"
+      }
+    ],
+    "type": "bearer"
+  },
+  "event": [
+    {
+      "script": {
+        "exec": [
+          "// À coller dans : collection > Scripts > Pre-request",
+          "// Avant CHAQUE requête : rafraîchit le jeton d'accès s'il est expiré (ou proche de l'être).",
+          "var sansJeton = ['/auth/connexion', '/auth/connexion-etudiant', '/auth/rafraichir', '/auth/deconnexion', '/sante'];",
+          "var chemin = pm.request.url.getPath();",
+          "var ignorer = sansJeton.some(function (c) { return chemin.endsWith(c); }) || chemin.indexOf('/public/') !== -1;",
+          "var expire = Number(pm.environment.get('accessExpireAt') || 0);",
+          "",
+          "if (!ignorer && Date.now() > expire - 30000) {",
+          "  pm.sendRequest({ url: pm.environment.get('baseUrl') + '/api/v1/auth/rafraichir', method: 'POST' }, function (err, res) {",
+          "    if (!err && res.code === 200) {",
+          "      var j = res.json();",
+          "      pm.environment.set('accessToken', j.jetonAcces);",
+          "      pm.environment.set('accessExpireAt', String(Date.now() + j.expireDansSecondes * 1000));",
+          "    }",
+          "  });",
+          "}"
+        ],
+        "type": "text/javascript"
+      },
+      "listen": "prerequest"
+    },
+    {
+      "script": {
+        "exec": [
+          "// À coller dans : collection > Scripts > Post-response",
+          "// Après CHAQUE requête : si la réponse contient un jeton d'accès, on le range dans l'environnement.",
+          "if (pm.response.code === 200) {",
+          "  try {",
+          "    var j = pm.response.json();",
+          "    if (j && j.jetonAcces) {",
+          "      pm.environment.set('accessToken', j.jetonAcces);",
+          "      pm.environment.set('accessExpireAt', String(Date.now() + j.expireDansSecondes * 1000));",
+          "    }",
+          "  } catch (e) { /* la réponse n'est pas du JSON : on ignore */ }",
+          "}"
+        ],
+        "type": "text/javascript"
+      },
+      "listen": "test"
+    }
+  ],
+  "item": [
+    {
+      "name": "A. Preparation",
+      "item": [
+        {
+          "name": "01 - Connexion sgac.demo",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var s = String(Date.now()).slice(-8);",
+                  "pm.environment.set('suffixe', s);",
+                  "pm.environment.set('telA', '+2439' + s);",
+                  "pm.environment.set('telB', '+2439' + String((Number(s) + 1) % 100000000).padStart(8, '0'));",
+                  "pm.environment.set('telC', '+2439' + String((Number(s) + 2) % 100000000).padStart(8, '0'));",
+                  "pm.environment.set('telD', '+2439' + String((Number(s) + 3) % 100000000).padStart(8, '0'));",
+                  "var kin = new Date(Date.now() + 3600000);",
+                  "pm.environment.set('aujourdhui', kin.toISOString().slice(0, 10));",
+                  "pm.environment.set('hier', new Date(kin.getTime() - 86400000).toISOString().slice(0, 10));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('sgacToken', j.jetonAcces); pm.environment.set('sgacExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"motDePasse\": \"Essap@Dev2026\",\r\n  \"identifiant\": \"sgac.demo\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "02 - Connexion dg.demo",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('dgToken', j.jetonAcces); pm.environment.set('dgExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"motDePasse\": \"Essap@Dev2026\",\r\n  \"identifiant\": \"dg.demo\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "03 - Identifiant de lInstitut DEMO-LOCAL",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('institutDemoId', String(j.donnees[0].id)); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/instituts?q=DEMO-LOCAL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "instituts"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "DEMO-LOCAL"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "04 - Remise des seuils par defaut (au cas ou un essai precedent sest arrete)",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Seuils par defaut', function () { pm.expect(j.seuils).to.eql({ bas: 50, moyen: 80, haut: 90, ordre: 100 }); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Institut-Id",
+                "value": "{{institutDemoId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/parametres",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "parametres"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"ordre\": 100,\r\n  \"bas\": 50,\r\n  \"moyen\": 80,\r\n  \"haut\": 90\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "05 - Lannee scolaire active",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('anneeId', String(j.periode.anneeScolaire.id)); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Institut-Id",
+                "value": "{{institutDemoId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rapports/annuel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rapports",
+                "annuel"
+              ]
+            }
+          }
+        },
+        {
+          "name": "06 - Lannee 2025-2026 (celle des dettes anciennes)",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { var a = j.donnees[0].annees.filter(function (x) { return x.annee === '2025-2026'; })[0]; pm.environment.set('annee2025Id', String(a.anneeId)); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Institut-Id",
+                "value": "{{institutDemoId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dettes?q=DM250902",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dettes"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "DM250902"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "7 - Question anti-robot (A)",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { var m = /(\\d+)\\s*\\+\\s*(\\d+)/.exec(j.question); pm.environment.set('captchaJeton', j.jeton); pm.environment.set('captchaReponse', String(Number(m[1]) + Number(m[2]))); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL/captcha",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL",
+                "captcha"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "8 - Demande dinscription de A",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "setTimeout(function () {}, 3000);"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"contactUrgenceNom\": \"Parent Test\",\r\n  \"villePaysOrigine\": \"Kinshasa / RDC\",\r\n  \"anneeObtention\": 2023,\r\n  \"contactUrgenceTelephone\": \"0899999999\",\r\n  \"postnom\": \"Postman\",\r\n  \"prenom\": \"B7b\",\r\n  \"sexe\": \"F\",\r\n  \"adresse\": \"Gombe\",\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"captchaJeton\": \"{{captchaJeton}}\",\r\n  \"dernierDiplome\": \"Diplome detat\",\r\n  \"etablissementOrigine\": \"Lycee Postman\",\r\n  \"captchaReponse\": \"{{captchaReponse}}\",\r\n  \"nom\": \"JuryA{{suffixe}}\",\r\n  \"classeCode\": \"L1\",\r\n  \"etatCivil\": \"CELIBATAIRE\",\r\n  \"nationalite\": \"Congolaise\",\r\n  \"telephone\": \"{{telA}}\",\r\n  \"lieuNaissance\": \"Kinshasa\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "9 - Le SGAC retrouve la demande de A",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('sgacToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('sgacExpire'));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('demandeId', j.donnees[0].id); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription?statut=EN_ATTENTE&q=JuryA{{suffixe}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription"
+              ],
+              "query": [
+                {
+                  "key": "statut",
+                  "value": "EN_ATTENTE"
+                },
+                {
+                  "key": "q",
+                  "value": "JuryA{{suffixe}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "10 - Le SGAC finalise A",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('matriculeA', j.etudiant.matricule); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription/{{demandeId}}/finaliser",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription",
+                "{{demandeId}}",
+                "finaliser"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"faitA\": \"Kinshasa\",\r\n  \"piecesFournies\": [\r\n    \"DIPLOME\",\r\n    \"IDENTITE\"\r\n  ]\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "11 - Question anti-robot (B)",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { var m = /(\\d+)\\s*\\+\\s*(\\d+)/.exec(j.question); pm.environment.set('captchaJeton', j.jeton); pm.environment.set('captchaReponse', String(Number(m[1]) + Number(m[2]))); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL/captcha",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL",
+                "captcha"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "12 - Demande dinscription de B",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "setTimeout(function () {}, 3000);"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"contactUrgenceNom\": \"Parent Test\",\r\n  \"villePaysOrigine\": \"Kinshasa / RDC\",\r\n  \"anneeObtention\": 2023,\r\n  \"contactUrgenceTelephone\": \"0899999999\",\r\n  \"postnom\": \"Postman\",\r\n  \"prenom\": \"B7b\",\r\n  \"sexe\": \"F\",\r\n  \"adresse\": \"Gombe\",\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"captchaJeton\": \"{{captchaJeton}}\",\r\n  \"dernierDiplome\": \"Diplome detat\",\r\n  \"etablissementOrigine\": \"Lycee Postman\",\r\n  \"captchaReponse\": \"{{captchaReponse}}\",\r\n  \"nom\": \"JuryB{{suffixe}}\",\r\n  \"classeCode\": \"L1\",\r\n  \"etatCivil\": \"CELIBATAIRE\",\r\n  \"nationalite\": \"Congolaise\",\r\n  \"telephone\": \"{{telB}}\",\r\n  \"lieuNaissance\": \"Kinshasa\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "13 - Le SGAC retrouve la demande de B",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('sgacToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('sgacExpire'));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('demandeId', j.donnees[0].id); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription?statut=EN_ATTENTE&q=JuryB{{suffixe}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription"
+              ],
+              "query": [
+                {
+                  "key": "statut",
+                  "value": "EN_ATTENTE"
+                },
+                {
+                  "key": "q",
+                  "value": "JuryB{{suffixe}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "14 - Le SGAC finalise B",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('matriculeB', j.etudiant.matricule); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription/{{demandeId}}/finaliser",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription",
+                "{{demandeId}}",
+                "finaliser"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"faitA\": \"Kinshasa\",\r\n  \"piecesFournies\": [\r\n    \"DIPLOME\",\r\n    \"IDENTITE\"\r\n  ]\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "15 - Question anti-robot (C)",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { var m = /(\\d+)\\s*\\+\\s*(\\d+)/.exec(j.question); pm.environment.set('captchaJeton', j.jeton); pm.environment.set('captchaReponse', String(Number(m[1]) + Number(m[2]))); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL/captcha",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL",
+                "captcha"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "16 - Demande dinscription de C",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "setTimeout(function () {}, 3000);"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"contactUrgenceNom\": \"Parent Test\",\r\n  \"villePaysOrigine\": \"Kinshasa / RDC\",\r\n  \"anneeObtention\": 2023,\r\n  \"contactUrgenceTelephone\": \"0899999999\",\r\n  \"postnom\": \"Postman\",\r\n  \"prenom\": \"B7b\",\r\n  \"sexe\": \"F\",\r\n  \"adresse\": \"Gombe\",\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"captchaJeton\": \"{{captchaJeton}}\",\r\n  \"dernierDiplome\": \"Diplome detat\",\r\n  \"etablissementOrigine\": \"Lycee Postman\",\r\n  \"captchaReponse\": \"{{captchaReponse}}\",\r\n  \"nom\": \"JuryC{{suffixe}}\",\r\n  \"classeCode\": \"L1\",\r\n  \"etatCivil\": \"CELIBATAIRE\",\r\n  \"nationalite\": \"Congolaise\",\r\n  \"telephone\": \"{{telC}}\",\r\n  \"lieuNaissance\": \"Kinshasa\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "17 - Le SGAC retrouve la demande de C",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('sgacToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('sgacExpire'));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('demandeId', j.donnees[0].id); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription?statut=EN_ATTENTE&q=JuryC{{suffixe}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription"
+              ],
+              "query": [
+                {
+                  "key": "statut",
+                  "value": "EN_ATTENTE"
+                },
+                {
+                  "key": "q",
+                  "value": "JuryC{{suffixe}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "18 - Le SGAC finalise C",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('matriculeC', j.etudiant.matricule); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription/{{demandeId}}/finaliser",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription",
+                "{{demandeId}}",
+                "finaliser"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"faitA\": \"Kinshasa\",\r\n  \"piecesFournies\": [\r\n    \"DIPLOME\",\r\n    \"IDENTITE\"\r\n  ]\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "19 - Question anti-robot (D)",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { var m = /(\\d+)\\s*\\+\\s*(\\d+)/.exec(j.question); pm.environment.set('captchaJeton', j.jeton); pm.environment.set('captchaReponse', String(Number(m[1]) + Number(m[2]))); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL/captcha",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL",
+                "captcha"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "20 - Demande dinscription de D",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "setTimeout(function () {}, 3000);"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"contactUrgenceNom\": \"Parent Test\",\r\n  \"villePaysOrigine\": \"Kinshasa / RDC\",\r\n  \"anneeObtention\": 2023,\r\n  \"contactUrgenceTelephone\": \"0899999999\",\r\n  \"postnom\": \"Postman\",\r\n  \"prenom\": \"B7b\",\r\n  \"sexe\": \"F\",\r\n  \"adresse\": \"Gombe\",\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"captchaJeton\": \"{{captchaJeton}}\",\r\n  \"dernierDiplome\": \"Diplome detat\",\r\n  \"etablissementOrigine\": \"Lycee Postman\",\r\n  \"captchaReponse\": \"{{captchaReponse}}\",\r\n  \"nom\": \"JuryD{{suffixe}}\",\r\n  \"classeCode\": \"L1\",\r\n  \"etatCivil\": \"CELIBATAIRE\",\r\n  \"nationalite\": \"Congolaise\",\r\n  \"telephone\": \"{{telD}}\",\r\n  \"lieuNaissance\": \"Kinshasa\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "21 - Le SGAC retrouve la demande de D",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('sgacToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('sgacExpire'));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('demandeId', j.donnees[0].id); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription?statut=EN_ATTENTE&q=JuryD{{suffixe}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription"
+              ],
+              "query": [
+                {
+                  "key": "statut",
+                  "value": "EN_ATTENTE"
+                },
+                {
+                  "key": "q",
+                  "value": "JuryD{{suffixe}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "22 - Le SGAC finalise D",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('matriculeD', j.etudiant.matricule); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription/{{demandeId}}/finaliser",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription",
+                "{{demandeId}}",
+                "finaliser"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"faitA\": \"Kinshasa\",\r\n  \"piecesFournies\": [\r\n    \"DIPLOME\",\r\n    \"IDENTITE\"\r\n  ]\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "23 - Connexion budget.demo",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('budgetToken', j.jetonAcces); pm.environment.set('budgetExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"motDePasse\": \"Essap@Dev2026\",\r\n  \"identifiant\": \"budget.demo\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "24 - Fixer le taux a 2900",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/taux-change",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "taux-change"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"taux\": 2900,\r\n  \"confirmer\": true\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "25 - Guichet : identifiants des frais",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { var f = j.frais; pm.environment.set('fraisInscId', f.filter(function (x) { return x.categorie === 'INSCRIPTION'; })[0].fraisId); pm.environment.set('fraisMinervalId', f.filter(function (x) { return x.categorie === 'MINERVAL'; })[0].fraisId); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/paiements/guichet?matricule={{matriculeA}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements",
+                "guichet"
+              ],
+              "query": [
+                {
+                  "key": "matricule",
+                  "value": "{{matriculeA}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "26 - B : inscription 50 USD",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "jb1-{{suffixe}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/paiements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"fraisId\": \"{{fraisInscId}}\",\r\n  \"matricule\": \"{{matriculeB}}\",\r\n  \"devise\": \"USD\",\r\n  \"mode\": \"ESPECES\",\r\n  \"montant\": 50\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "27 - C : inscription 50 USD",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "jc1-{{suffixe}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/paiements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"fraisId\": \"{{fraisInscId}}\",\r\n  \"matricule\": \"{{matriculeC}}\",\r\n  \"devise\": \"USD\",\r\n  \"mode\": \"ESPECES\",\r\n  \"montant\": 50\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "28 - C : minerval 200 USD",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "jc2-{{suffixe}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/paiements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"fraisId\": \"{{fraisMinervalId}}\",\r\n  \"matricule\": \"{{matriculeC}}\",\r\n  \"devise\": \"USD\",\r\n  \"mode\": \"ESPECES\",\r\n  \"montant\": 200\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "29 - D : inscription 50 USD",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "jd1-{{suffixe}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/paiements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"fraisId\": \"{{fraisInscId}}\",\r\n  \"matricule\": \"{{matriculeD}}\",\r\n  \"devise\": \"USD\",\r\n  \"mode\": \"ESPECES\",\r\n  \"montant\": 50\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "30 - D : minerval 300 USD",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "jd2-{{suffixe}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/paiements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"fraisId\": \"{{fraisMinervalId}}\",\r\n  \"matricule\": \"{{matriculeD}}\",\r\n  \"devise\": \"USD\",\r\n  \"mode\": \"ESPECES\",\r\n  \"montant\": 300\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "B. La liste",
+      "item": [
+        {
+          "name": "31 - La liste de L1 (les 4 etudiants de test) : la reference",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('sgacToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('sgacExpire'));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Quatre etudiants, tries par nom (A a D)', function () { pm.expect(j.pagination.total).to.eql(4); pm.expect(j.donnees.map(function (d) { return d.nom.toLowerCase().slice(0, 5); })).to.eql(['jurya', 'juryb', 'juryc', 'juryd']); });",
+                  "pm.test('Ce que chacun a paye : 0, 50, 250, 350', function () { var att = {}; att[pm.environment.get('matriculeA')] = '0.00'; att[pm.environment.get('matriculeB')] = '50.00'; att[pm.environment.get('matriculeC')] = '250.00'; att[pm.environment.get('matriculeD')] = '350.00'; pm.expect(j.donnees.every(function (d) { return d.totalPaye === att[d.matricule]; })).to.eql(true); });",
+                  "pm.test('Coherence : reste = du - paye, pourcentage = paye / du (tronque)', function () { pm.expect(j.donnees.every(function (d) { var du = Math.round(Number(d.totalDu) * 100); var pa = Math.round(Number(d.totalPaye) * 100); return du > 0 && Math.abs(Number(d.reste) - (du - pa) / 100) < 0.005 && d.pourcentage === Math.floor(pa * 1000 / du) / 10; })).to.eql(true); });",
+                  "pm.test('Totaux de la selection : 650.00 payes, 4 etudiants', function () { pm.expect(j.totaux.etudiants).to.eql(4); pm.expect(j.totaux.totalPaye).to.eql('650.00'); var du = j.donnees.reduce(function (s, d) { return s + Math.round(Number(d.totalDu) * 100); }, 0); pm.expect(Math.round(Number(j.totaux.totalDu) * 100)).to.eql(du); });",
+                  "pm.test('Statistiques de la classe, coherentes', function () { var s = j.statistiques; pm.expect(s.effectif).to.be.at.least(4); pm.expect(s.enOrdre.nombre + s.nonEnOrdre.nombre).to.eql(s.effectif); pm.expect(s.auMoinsHaut.nombre).to.be.at.most(s.auMoinsMoyen.nombre); pm.expect(s.auMoinsMoyen.nombre).to.be.at.most(s.auMoinsBas.nombre); pm.expect(s.auMoinsBas.nombre).to.be.at.most(s.effectif); pm.expect(s.aucunPaiement.nombre).to.be.at.most(s.moinsBas.nombre); pm.expect(s.financier.pourcentage).to.be.a('number'); });",
+                  "pm.test('Reperes : classe, annee, seuils par defaut, aucun filtre', function () { pm.expect(j.classe.code).to.eql('L1'); pm.expect(j.anneeScolaire.libelle).to.be.a('string'); pm.expect(j.seuils).to.eql({ bas: 50, moyen: 80, haut: 90, ordre: 100 }); pm.expect(j.filtre.statut).to.eql(null); pm.expect(j.dateReference).to.eql(null); pm.expect(j.fcNonConverti).to.eql(false); });",
+                  "if (j) { pm.environment.set('baseline', JSON.stringify(j.donnees.map(function (d) { return { m: d.matricule, p: d.pourcentage, paye: Number(d.totalPaye) }; }))); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste?anneeId={{anneeId}}&classeCode=L1&q={{suffixe}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                },
+                {
+                  "key": "q",
+                  "value": "{{suffixe}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "32 - Statut AUCUN : ceux qui nont rien paye",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Exactement ceux dont le paye est 0', function () { var b = JSON.parse(pm.environment.get('baseline')); var attendu = b.filter(function (x) { return x.paye === 0; }).map(function (x) { return x.m; }).sort(); var recu = j.donnees.map(function (d) { return d.matricule; }).sort(); pm.expect(recu).to.eql(attendu); });",
+                  "pm.test('Le filtre est rappele', function () { pm.expect(j.filtre.statut).to.eql('AUCUN'); pm.expect(j.filtre.libelleStatut).to.eql('Aucun paiement'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste?anneeId={{anneeId}}&classeCode=L1&q={{suffixe}}&statut=AUCUN",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                },
+                {
+                  "key": "q",
+                  "value": "{{suffixe}}"
+                },
+                {
+                  "key": "statut",
+                  "value": "AUCUN"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "33 - Statut MOINS_BAS : moins de 50 %",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Exactement ceux a moins de 50 %', function () { var b = JSON.parse(pm.environment.get('baseline')); var attendu = b.filter(function (x) { return x.p < 50; }).map(function (x) { return x.m; }).sort(); var recu = j.donnees.map(function (d) { return d.matricule; }).sort(); pm.expect(recu).to.eql(attendu); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste?anneeId={{anneeId}}&classeCode=L1&q={{suffixe}}&statut=MOINS_BAS",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                },
+                {
+                  "key": "q",
+                  "value": "{{suffixe}}"
+                },
+                {
+                  "key": "statut",
+                  "value": "MOINS_BAS"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "34 - Statut AU_MOINS_BAS : au moins 50 %",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Exactement ceux a 50 % et plus', function () { var b = JSON.parse(pm.environment.get('baseline')); var attendu = b.filter(function (x) { return x.p >= 50; }).map(function (x) { return x.m; }).sort(); var recu = j.donnees.map(function (d) { return d.matricule; }).sort(); pm.expect(recu).to.eql(attendu); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste?anneeId={{anneeId}}&classeCode=L1&q={{suffixe}}&statut=AU_MOINS_BAS",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                },
+                {
+                  "key": "q",
+                  "value": "{{suffixe}}"
+                },
+                {
+                  "key": "statut",
+                  "value": "AU_MOINS_BAS"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "35 - Statut AU_MOINS_MOYEN : au moins 80 %",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Exactement ceux a 80 % et plus', function () { var b = JSON.parse(pm.environment.get('baseline')); var attendu = b.filter(function (x) { return x.p >= 80; }).map(function (x) { return x.m; }).sort(); var recu = j.donnees.map(function (d) { return d.matricule; }).sort(); pm.expect(recu).to.eql(attendu); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste?anneeId={{anneeId}}&classeCode=L1&q={{suffixe}}&statut=AU_MOINS_MOYEN",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                },
+                {
+                  "key": "q",
+                  "value": "{{suffixe}}"
+                },
+                {
+                  "key": "statut",
+                  "value": "AU_MOINS_MOYEN"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "36 - Statut AU_MOINS_HAUT : au moins 90 %",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Exactement ceux a 90 % et plus', function () { var b = JSON.parse(pm.environment.get('baseline')); var attendu = b.filter(function (x) { return x.p >= 90; }).map(function (x) { return x.m; }).sort(); var recu = j.donnees.map(function (d) { return d.matricule; }).sort(); pm.expect(recu).to.eql(attendu); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste?anneeId={{anneeId}}&classeCode=L1&q={{suffixe}}&statut=AU_MOINS_HAUT",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                },
+                {
+                  "key": "q",
+                  "value": "{{suffixe}}"
+                },
+                {
+                  "key": "statut",
+                  "value": "AU_MOINS_HAUT"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "37 - Statut EN_ORDRE : 100 %",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Exactement ceux a 100 %', function () { var b = JSON.parse(pm.environment.get('baseline')); var attendu = b.filter(function (x) { return x.p >= 100; }).map(function (x) { return x.m; }).sort(); var recu = j.donnees.map(function (d) { return d.matricule; }).sort(); pm.expect(recu).to.eql(attendu); });",
+                  "pm.test('Tous marques en ordre', function () { pm.expect(j.donnees.every(function (d) { return d.enOrdre === true && d.tranche === 'EN_ORDRE'; })).to.eql(true); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste?anneeId={{anneeId}}&classeCode=L1&q={{suffixe}}&statut=EN_ORDRE",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                },
+                {
+                  "key": "q",
+                  "value": "{{suffixe}}"
+                },
+                {
+                  "key": "statut",
+                  "value": "EN_ORDRE"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "38 - Statut NON_EN_ORDRE : moins de 100 %",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Exactement ceux a moins de 100 %', function () { var b = JSON.parse(pm.environment.get('baseline')); var attendu = b.filter(function (x) { return x.p < 100; }).map(function (x) { return x.m; }).sort(); var recu = j.donnees.map(function (d) { return d.matricule; }).sort(); pm.expect(recu).to.eql(attendu); });",
+                  "pm.test('A, B et C sont toujours non en ordre', function () { var m = j.donnees.map(function (d) { return d.matricule; }); [pm.environment.get('matriculeA'), pm.environment.get('matriculeB'), pm.environment.get('matriculeC')].forEach(function (x) { pm.expect(m).to.include(x); }); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste?anneeId={{anneeId}}&classeCode=L1&q={{suffixe}}&statut=NON_EN_ORDRE",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                },
+                {
+                  "key": "q",
+                  "value": "{{suffixe}}"
+                },
+                {
+                  "key": "statut",
+                  "value": "NON_EN_ORDRE"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "39 - Fourchette libre : de 40 % a 80 %",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Exactement ceux entre 40 % et 80 %', function () { var b = JSON.parse(pm.environment.get('baseline')); var attendu = b.filter(function (x) { return x.p >= 40 && x.p <= 80; }).map(function (x) { return x.m; }).sort(); var recu = j.donnees.map(function (d) { return d.matricule; }).sort(); pm.expect(recu).to.eql(attendu); });",
+                  "pm.test('Fourchette rappelee', function () { pm.expect(j.filtre.pourcentageMin).to.eql(40); pm.expect(j.filtre.pourcentageMax).to.eql(80); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste?anneeId={{anneeId}}&classeCode=L1&q={{suffixe}}&pourcentageMin=40&pourcentageMax=80",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                },
+                {
+                  "key": "q",
+                  "value": "{{suffixe}}"
+                },
+                {
+                  "key": "pourcentageMin",
+                  "value": "40"
+                },
+                {
+                  "key": "pourcentageMax",
+                  "value": "80"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "40 - Sexe F : les quatre",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Quatre', function () { pm.expect(j.pagination.total).to.eql(4); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste?anneeId={{anneeId}}&classeCode=L1&q={{suffixe}}&sexe=F",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                },
+                {
+                  "key": "q",
+                  "value": "{{suffixe}}"
+                },
+                {
+                  "key": "sexe",
+                  "value": "F"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "41 - Sexe M : aucun",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Aucun', function () { pm.expect(j.pagination.total).to.eql(0); pm.expect(j.totaux.etudiants).to.eql(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste?anneeId={{anneeId}}&classeCode=L1&q={{suffixe}}&sexe=M",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                },
+                {
+                  "key": "q",
+                  "value": "{{suffixe}}"
+                },
+                {
+                  "key": "sexe",
+                  "value": "M"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "42 - Dette ancienne : aucun (ils sont nouveaux)",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Aucun', function () { pm.expect(j.pagination.total).to.eql(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste?anneeId={{anneeId}}&classeCode=L1&q={{suffixe}}&detteAncienne=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                },
+                {
+                  "key": "q",
+                  "value": "{{suffixe}}"
+                },
+                {
+                  "key": "detteAncienne",
+                  "value": "true"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "43 - Tri par pourcentage : les moins payes dabord",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Ordre croissant', function () { var p = j.donnees.map(function (d) { return d.pourcentage; }); pm.expect(p.every(function (v, i) { return i === 0 || p[i - 1] <= v; })).to.eql(true); pm.expect(j.donnees[0].matricule).to.eql(pm.environment.get('matriculeA')); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste?anneeId={{anneeId}}&classeCode=L1&q={{suffixe}}&tri=pourcentage",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                },
+                {
+                  "key": "q",
+                  "value": "{{suffixe}}"
+                },
+                {
+                  "key": "tri",
+                  "value": "pourcentage"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "44 - Tri par reste : les plus endettes dabord",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Ordre decroissant', function () { var r = j.donnees.map(function (d) { return Number(d.reste); }); pm.expect(r.every(function (v, i) { return i === 0 || r[i - 1] >= v; })).to.eql(true); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste?anneeId={{anneeId}}&classeCode=L1&q={{suffixe}}&tri=reste",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                },
+                {
+                  "key": "q",
+                  "value": "{{suffixe}}"
+                },
+                {
+                  "key": "tri",
+                  "value": "reste"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "45 - Pagination : 2 lignes par page, mais les totaux couvrent les 4",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Deux lignes, total 4, totaux sur toute la selection', function () { pm.expect(j.donnees.length).to.eql(2); pm.expect(j.pagination.total).to.eql(4); pm.expect(j.totaux.etudiants).to.eql(4); pm.expect(j.totaux.totalPaye).to.eql('650.00'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste?anneeId={{anneeId}}&classeCode=L1&q={{suffixe}}&limite=2&page=2",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                },
+                {
+                  "key": "q",
+                  "value": "{{suffixe}}"
+                },
+                {
+                  "key": "limite",
+                  "value": "2"
+                },
+                {
+                  "key": "page",
+                  "value": "2"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "46 - Sans annee = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste?classeCode=L1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste"
+              ],
+              "query": [
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "47 - Sans classe = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste?anneeId={{anneeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "48 - Statut inconnu = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste?anneeId={{anneeId}}&classeCode=L1&q={{suffixe}}&statut=VOL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                },
+                {
+                  "key": "q",
+                  "value": "{{suffixe}}"
+                },
+                {
+                  "key": "statut",
+                  "value": "VOL"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "49 - Pourcentage minimum de 150 = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste?anneeId={{anneeId}}&classeCode=L1&q={{suffixe}}&pourcentageMin=150",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                },
+                {
+                  "key": "q",
+                  "value": "{{suffixe}}"
+                },
+                {
+                  "key": "pourcentageMin",
+                  "value": "150"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "50 - Sexe X = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste?anneeId={{anneeId}}&classeCode=L1&q={{suffixe}}&sexe=X",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                },
+                {
+                  "key": "q",
+                  "value": "{{suffixe}}"
+                },
+                {
+                  "key": "sexe",
+                  "value": "X"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "51 - Date de reference dans le futur = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste?anneeId={{anneeId}}&classeCode=L1&q={{suffixe}}&dateReference=2099-01-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                },
+                {
+                  "key": "q",
+                  "value": "{{suffixe}}"
+                },
+                {
+                  "key": "dateReference",
+                  "value": "2099-01-01"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "52 - Date de reference mal ecrite = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste?anneeId={{anneeId}}&classeCode=L1&q={{suffixe}}&dateReference=hier",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                },
+                {
+                  "key": "q",
+                  "value": "{{suffixe}}"
+                },
+                {
+                  "key": "dateReference",
+                  "value": "hier"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "53 - Classe inconnue = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste?anneeId={{anneeId}}&classeCode=Z9",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "Z9"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "54 - Annee inconnue = 404",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste?anneeId=999999&classeCode=L1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "999999"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "C. Statistiques",
+      "item": [
+        {
+          "name": "55 - Toutes les classes de lannee",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Les classes L1 et L2, et le total est la somme des classes', function () { var codes = j.parClasse.map(function (c) { return c.classe; }); pm.expect(codes).to.include.members(['L1', 'L2']); pm.expect(j.total.effectif).to.eql(j.parClasse.reduce(function (t, c) { return t + c.effectif; }, 0)); });",
+                  "pm.test('Chaque classe : en ordre + non en ordre = effectif, seuils emboites', function () { pm.expect(j.parClasse.every(function (c) { return c.enOrdre.nombre + c.nonEnOrdre.nombre === c.effectif && c.auMoinsHaut.nombre <= c.auMoinsMoyen.nombre && c.auMoinsMoyen.nombre <= c.auMoinsBas.nombre && c.auMoinsBas.nombre <= c.effectif; })).to.eql(true); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/statistiques?anneeId={{anneeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "statistiques"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "56 - Une seule classe",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Une classe, au moins nos 4 etudiants', function () { pm.expect(j.parClasse.length).to.eql(1); pm.expect(j.parClasse[0].classe).to.eql('L1'); pm.expect(j.parClasse[0].effectif).to.be.at.least(4); pm.expect(j.filtre.classe).to.eql('L1'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/statistiques?anneeId={{anneeId}}&classeCode=L1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "statistiques"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "D. Situation a une date",
+      "item": [
+        {
+          "name": "57 - La veille : personne navait encore paye",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Les paiements daujourdhui sont ignores', function () { pm.expect(j.dateReference).to.eql(pm.environment.get('hier')); pm.expect(j.donnees.length).to.eql(4); pm.expect(j.donnees.every(function (d) { return d.totalPaye === '0.00' && d.tranche === 'AUCUN_PAIEMENT' && d.pourcentage === 0; })).to.eql(true); pm.expect(j.totaux.totalPaye).to.eql('0.00'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste?anneeId={{anneeId}}&classeCode=L1&q={{suffixe}}&dateReference={{hier}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                },
+                {
+                  "key": "q",
+                  "value": "{{suffixe}}"
+                },
+                {
+                  "key": "dateReference",
+                  "value": "{{hier}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "58 - A la fin daujourdhui : comme la situation actuelle",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Memes pourcentages que la reference', function () { var b = JSON.parse(pm.environment.get('baseline')); pm.expect(j.donnees.length).to.eql(4); pm.expect(j.donnees.every(function (d) { return b.filter(function (x) { return x.m === d.matricule; })[0].p === d.pourcentage; })).to.eql(true); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste?anneeId={{anneeId}}&classeCode=L1&q={{suffixe}}&dateReference={{aujourdhui}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                },
+                {
+                  "key": "q",
+                  "value": "{{suffixe}}"
+                },
+                {
+                  "key": "dateReference",
+                  "value": "{{aujourdhui}}"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "E. Dette ancienne",
+      "item": [
+        {
+          "name": "59 - DM250902, en L2 : une dette de 350 USD de 2025-2026, en L1",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Un etudiant, rien paye cette annee', function () { pm.expect(j.pagination.total).to.eql(1); var d = j.donnees[0]; pm.expect(d.matricule).to.eql('DM250902'); pm.expect(d.totalPaye).to.eql('0.00'); pm.expect(d.tranche).to.eql('AUCUN_PAIEMENT'); });",
+                  "pm.test('La dette ancienne indique son annee ET sa classe', function () { var a = j.donnees[0].detteAncienne; pm.expect(a).to.be.an('object'); pm.expect(a.details.length).to.eql(1); pm.expect(a.details[0].annee).to.eql('2025-2026'); pm.expect(a.details[0].classe).to.eql('L1'); pm.expect(a.details[0].resteUsd).to.eql('350.00'); pm.expect(a.resteUsd).to.eql('350.00'); pm.expect(a.equivalentUsd).to.eql('350.00'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste?anneeId={{anneeId}}&classeCode=L2&q=DM250902",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L2"
+                },
+                {
+                  "key": "q",
+                  "value": "DM250902"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "60 - Filtre dette ancienne = true : lui",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Un', function () { pm.expect(j.pagination.total).to.eql(1); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste?anneeId={{anneeId}}&classeCode=L2&q=DM250902&detteAncienne=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L2"
+                },
+                {
+                  "key": "q",
+                  "value": "DM250902"
+                },
+                {
+                  "key": "detteAncienne",
+                  "value": "true"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "61 - Filtre dette ancienne = false : personne",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Aucun', function () { pm.expect(j.pagination.total).to.eql(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste?anneeId={{anneeId}}&classeCode=L2&q=DM250902&detteAncienne=false",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L2"
+                },
+                {
+                  "key": "q",
+                  "value": "DM250902"
+                },
+                {
+                  "key": "detteAncienne",
+                  "value": "false"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "62 - Lannee 2025-2026 (cloturee), classe L1 : les deux etudiants des dettes",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Deux etudiants, pas de dette plus ancienne', function () { pm.expect(j.pagination.total).to.eql(2); pm.expect(j.anneeScolaire.libelle).to.eql('2025-2026'); pm.expect(j.donnees.every(function (d) { return d.detteAncienne === null; })).to.eql(true); });",
+                  "pm.test('DM250902 : 350 USD dus, rien paye, 0 %', function () { var d = j.donnees.filter(function (x) { return x.matricule === 'DM250902'; })[0]; pm.expect(d.totalDu).to.eql('350.00'); pm.expect(d.totalPaye).to.eql('0.00'); pm.expect(d.pourcentage).to.eql(0); pm.expect(d.tranche).to.eql('AUCUN_PAIEMENT'); });",
+                  "pm.test('DM250901 (repris) : 300 USD dus, pas de frais dentree', function () { var d = j.donnees.filter(function (x) { return x.matricule === 'DM250901'; })[0]; pm.expect(d.totalDu).to.eql('300.00'); pm.expect(Number(d.totalPaye)).to.be.at.least(0); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste?anneeId={{annee2025Id}}&classeCode=L1&q=DM2509",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{annee2025Id}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                },
+                {
+                  "key": "q",
+                  "value": "DM2509"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "F. Liste daffichage",
+      "item": [
+        {
+          "name": "63 - En ordre / non en ordre, sans aucun montant",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Les effectifs retombent sur les listes', function () { pm.expect(j.effectifs.total).to.eql(j.enOrdre.length + j.nonEnOrdre.length); pm.expect(j.titre).to.include('L1'); pm.expect(j.seuilOrdre).to.eql(100); });",
+                  "pm.test('A, B et C ne sont pas en ordre', function () { var m = j.nonEnOrdre.map(function (x) { return x.matricule; }); [pm.environment.get('matriculeA'), pm.environment.get('matriculeB'), pm.environment.get('matriculeC')].forEach(function (x) { pm.expect(m).to.include(x); }); });",
+                  "pm.test('Seulement matricule et nom : aucun montant', function () { var tous = j.enOrdre.concat(j.nonEnOrdre); pm.expect(tous.every(function (x) { return Object.keys(x).sort().join() === 'matricule,nom'; })).to.eql(true); var texte = JSON.stringify(j); pm.expect(texte).to.not.include('totalDu'); pm.expect(texte).to.not.include('totalPaye'); pm.expect(texte).to.not.include('reste'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/affichage?anneeId={{anneeId}}&classeCode=L1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "affichage"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "64 - Sans classe = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/affichage?anneeId={{anneeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "affichage"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "G. Seuils",
+      "item": [
+        {
+          "name": "65 - Les seuils (SGAC)",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Par defaut', function () { pm.expect(j.seuils).to.eql({ bas: 50, moyen: 80, haut: 90, ordre: 100 }); pm.expect(j.parDefaut).to.eql({ bas: 50, moyen: 80, haut: 90, ordre: 100 }); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/parametres",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "parametres"
+              ]
+            }
+          }
+        },
+        {
+          "name": "66 - Le DG fixe 40 / 70 / 95 / 100",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('dgToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('dgExpire'));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Enregistres', function () { pm.expect(j.seuils).to.eql({ bas: 40, moyen: 70, haut: 95, ordre: 100 }); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Institut-Id",
+                "value": "{{institutDemoId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/parametres",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "parametres"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"ordre\": 100,\r\n  \"bas\": 40,\r\n  \"moyen\": 70,\r\n  \"haut\": 95\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "67 - Avec ces seuils, AU_MOINS_BAS veut dire 40 %",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('sgacToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('sgacExpire'));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Exactement ceux a 40 % et plus', function () { var b = JSON.parse(pm.environment.get('baseline')); var attendu = b.filter(function (x) { return x.p >= 40; }).map(function (x) { return x.m; }).sort(); var recu = j.donnees.map(function (d) { return d.matricule; }).sort(); pm.expect(recu).to.eql(attendu); });",
+                  "pm.test('Seuils et libelle suivent', function () { pm.expect(j.seuils.bas).to.eql(40); pm.expect(j.filtre.libelleStatut).to.eql('Au moins 40 %'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste?anneeId={{anneeId}}&classeCode=L1&q={{suffixe}}&statut=AU_MOINS_BAS",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                },
+                {
+                  "key": "q",
+                  "value": "{{suffixe}}"
+                },
+                {
+                  "key": "statut",
+                  "value": "AU_MOINS_BAS"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "68 - Seuils en desordre = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('dgToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('dgExpire'));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('Message : croissants', function () { pm.expect(JSON.stringify(j.message)).to.include('croissants'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Institut-Id",
+                "value": "{{institutDemoId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/parametres",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "parametres"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"ordre\": 100,\r\n  \"bas\": 80,\r\n  \"moyen\": 50,\r\n  \"haut\": 90\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "69 - Le SGAC ne peut PAS modifier les seuils = 403",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('sgacToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('sgacExpire'));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/parametres",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "parametres"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"ordre\": 100,\r\n  \"bas\": 50,\r\n  \"moyen\": 80,\r\n  \"haut\": 90\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "70 - Connexion sgac.demob",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('demobToken', j.jetonAcces); pm.environment.set('demobExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"motDePasse\": \"Essap@Dev2026\",\r\n  \"identifiant\": \"sgac.demob\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "71 - DEMO-B garde ses propres seuils (par defaut)",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Par defaut, pas 40', function () { pm.expect(j.seuils).to.eql({ bas: 50, moyen: 80, haut: 90, ordre: 100 }); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/parametres",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "parametres"
+              ]
+            }
+          }
+        },
+        {
+          "name": "72 - DEMO-B ne voit pas une annee de DEMO-LOCAL = 404",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste?anneeId={{anneeId}}&classeCode=L1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "73 - Retour aux seuils par defaut",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('dgToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('dgExpire'));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Par defaut', function () { pm.expect(j.seuils).to.eql({ bas: 50, moyen: 80, haut: 90, ordre: 100 }); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Institut-Id",
+                "value": "{{institutDemoId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/parametres",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "parametres"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"ordre\": 100,\r\n  \"bas\": 50,\r\n  \"moyen\": 80,\r\n  \"haut\": 90\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "74 - Verification",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('sgacToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('sgacExpire'));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Par defaut', function () { pm.expect(j.seuils.bas).to.eql(50); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/parametres",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "parametres"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "H. Roles",
+      "item": [
+        {
+          "name": "75 - Le Budget ne voit PAS la liste = 403",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('budgetToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('budgetExpire'));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste?anneeId={{anneeId}}&classeCode=L1&q={{suffixe}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                },
+                {
+                  "key": "q",
+                  "value": "{{suffixe}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "76 - Le Budget ne voit PAS les statistiques = 403",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/statistiques?anneeId={{anneeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "statistiques"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "77 - Le Budget ne voit PAS la liste daffichage = 403",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/affichage?anneeId={{anneeId}}&classeCode=L1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "affichage"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "78 - Le Budget ne voit PAS les seuils = 403",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/parametres",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "parametres"
+              ]
+            }
+          }
+        },
+        {
+          "name": "79 - SANS jeton = 401",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 401', function () { pm.response.to.have.status(401); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste?anneeId=1&classeCode=L1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "1"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
