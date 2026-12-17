@@ -48,7 +48,7 @@ export class ParcoursController {
   @Get('dettes')
   @Header('Cache-Control', 'no-store')
   @Roles('DG', 'SGAC')
-  @ApiOperation({ summary: 'Liste nominative des débiteurs (filtres : année, classe, minimum, en retard ; tri ; totaux de la sélection)' })
+  @ApiOperation({ summary: 'Liste nominative des débiteurs pour UNE année et UNE classe (OBLIGATOIRES) ; filtres : minimum, en retard ; tri ; totaux de la sélection' })
   lister(@InstitutCourant() institutId: number, @Query() filtres: ListerDettesDto) {
     return this.dettes.lister(institutId, filtres);
   }

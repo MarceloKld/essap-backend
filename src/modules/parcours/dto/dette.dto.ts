@@ -5,20 +5,24 @@ import { PaginationDto } from '../../../common/dto/pagination.dto.js';
 
 const majuscules = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim().toUpperCase() : value);
 
-/** Pagination et recherche (matricule ou nom : héritées de q) + filtres. Sans année : TOUTES les années (dette cumulée). */
+/** Pagination et recherche (matricule ou nom : héritées de q) + filtres. Une liste de débiteurs = UNE classe pour UNE année : les deux sont OBLIGATOIRES. */
 export class ListerDettesDto extends PaginationDto {
-  @ApiPropertyOptional({ description: 'Une seule année scolaire (par défaut : toutes)' })
-  @IsOptional()
+  @ApiProperty({ description: "L'année scolaire (OBLIGATOIRE)" })
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  anneeId?: number;
+  anneeId!: number;
 
-  @ApiPropertyOptional({ example: 'L1', description: "La classe de l'étudiant dans l'année considérée" })
-  @IsOptional()
+  @ApiProperty({ example: 'L1', description: 'La classe (OBLIGATOIRE)' })
   @Transform(majuscules)
   @Matches(/^[A-Z][A-Z0-9]{0,4}$/, { message: 'Code de classe invalide.' })
-  classeCode?: string;
+  classeCode!: string;
+
+  @ApiPropertyOptional({ example: 'AP', description: 'Seulement si plusieurs filières ont une classe du même code' })
+  @IsOptional()
+  @Transform(majuscules)
+  @Matches(/^[A-Z0-9-]{2,20}$/)
+  filiereCode?: string;
 
   @ApiPropertyOptional({ example: 100, description: 'Dette minimale, en équivalent USD' })
   @IsOptional()

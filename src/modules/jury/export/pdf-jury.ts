@@ -1,5 +1,5 @@
 /**
- * LA LISTE POUR LE JURY EN PDF (pdfkit) et LA LISTE D'AFFICHAGE « en ordre / non en ordre ».
+ * LA LISTE POUR LE JURY EN PDF (pdfkit) et LA LISTE D'AFFICHAGE « en ordre / non en ordre », avec le logo de l'institut.
  * pdfkit n'embarque que des polices « Latin » (Helvetica) : pas de symboles exotiques. Les tableaux se coupent proprement en
  * plusieurs pages, avec l'en-tête répété et des numéros de page « Page X / Y ».
  */
@@ -7,6 +7,7 @@ import PDFDocument from 'pdfkit';
 import { libelleStatut } from '../calculs-jury.js';
 import type { AffichageJury, ListeJury } from '../types-jury.js';
 import { dateFr, dateHeure, lignesFiltre, montantFr, nomInstitut, pourcentageFr, texteDetteAncienne, titreListe } from './libelles-jury.js';
+import { tailleLogo, type LogoInstitut } from './logo.js';
 
 type Doc = PDFKit.PDFDocument;
 
@@ -98,19 +99,25 @@ function pieds(doc: Doc, marge: number, extraitLe: Date, utilisateur: string): v
 // ---------------------------------------------------------------------------------------
 //  LA LISTE POUR LE JURY
 // ---------------------------------------------------------------------------------------
-export async function construirePdfJury(l: ListeJury, utilisateur: string, extraitLe: Date): Promise<Buffer> {
+export async function construirePdfJury(l: ListeJury, utilisateur: string, extraitLe: Date, logo: LogoInstitut | null = null): Promise<Buffer> {
   const doc = new PDFDocument({ size: 'A4', layout: 'landscape', margin: 28, bufferPages: true, info: { Title: titreListe(l), Author: utilisateur } });
   const fin = enBuffer(doc);
   const M = 28;
   const W = doc.page.width - 2 * M;
   const basMax = doc.page.height - M - 26;
 
-  doc.font('Helvetica-Bold').fontSize(13).fillColor(NOIR).text(nomInstitut(l), M, M, { width: W });
-  doc.font('Helvetica-Bold').fontSize(11).fillColor(BLEU).text(titreListe(l), M, doc.y + 2, { width: W });
+  // Le logo à gauche, les textes à sa droite
+  const tl = logo ? tailleLogo(logo, 70, 56) : null;
+  if (logo && tl) doc.image(logo.png, M, M, { width: tl.largeur, height: tl.hauteur });
+  const xTexte = M + (tl ? tl.largeur + 12 : 0);
+  const wTexte = W - (tl ? tl.largeur + 12 : 0);
+
+  doc.font('Helvetica-Bold').fontSize(13).fillColor(NOIR).text(nomInstitut(l), xTexte, M, { width: wTexte });
+  doc.font('Helvetica-Bold').fontSize(11).fillColor(BLEU).text(titreListe(l), xTexte, doc.y + 2, { width: wTexte });
   doc.font('Helvetica').fontSize(8).fillColor(GRIS);
-  doc.text(`Extrait le ${dateHeure(extraitLe)} (heure de Kinshasa) par ${utilisateur}`, M, doc.y + 3, { width: W });
-  for (const t of lignesFiltre(l)) doc.text(t, M, doc.y + 1, { width: W });
-  const yTableau = doc.y + 8;
+  doc.text(`Extrait le ${dateHeure(extraitLe)} (heure de Kinshasa) par ${utilisateur}`, xTexte, doc.y + 3, { width: wTexte });
+  for (const t of lignesFiltre(l)) doc.text(t, xTexte, doc.y + 1, { width: wTexte });
+  const yTableau = Math.max(doc.y, tl ? M + tl.hauteur : 0) + 8;
 
   const suite = (): number => {
     doc.font('Helvetica-Bold').fontSize(9).fillColor(BLEU).text(`${titreListe(l)} (suite)`, M, M, { width: W });
@@ -180,14 +187,18 @@ export async function construirePdfJury(l: ListeJury, utilisateur: string, extra
 // ---------------------------------------------------------------------------------------
 //  LA LISTE D'AFFICHAGE : EN ORDRE / NON EN ORDRE, SANS AUCUN MONTANT, prête à imprimer
 // ---------------------------------------------------------------------------------------
-export async function construirePdfAffichage(a: AffichageJury, utilisateur: string, extraitLe: Date): Promise<Buffer> {
+export async function construirePdfAffichage(a: AffichageJury, utilisateur: string, extraitLe: Date, logo: LogoInstitut | null = null): Promise<Buffer> {
   const doc = new PDFDocument({ size: 'A4', margin: 40, bufferPages: true, info: { Title: a.titre, Author: utilisateur } });
   const fin = enBuffer(doc);
   const M = 40;
   const W = doc.page.width - 2 * M;
   const basMax = doc.page.height - M - 20;
 
-  doc.font('Helvetica-Bold').fontSize(14).fillColor(NOIR).text(nomInstitut(a), M, M, { width: W, align: 'center' });
+  // Le logo, centré au-dessus du titre
+  const tl = logo ? tailleLogo(logo, 90, 70) : null;
+  if (logo && tl) doc.image(logo.png, M + (W - tl.largeur) / 2, M, { width: tl.largeur, height: tl.hauteur });
+
+  doc.font('Helvetica-Bold').fontSize(14).fillColor(NOIR).text(nomInstitut(a), M, tl ? M + tl.hauteur + 8 : M, { width: W, align: 'center' });
   doc.font('Helvetica-Bold').fontSize(13).fillColor(BLEU).text(a.titre, M, doc.y + 4, { width: W, align: 'center' });
   doc.font('Helvetica').fontSize(9).fillColor(GRIS);
   doc.text(`${a.classe.filiere}  -  Année scolaire ${a.anneeScolaire.libelle}`, M, doc.y + 4, { width: W, align: 'center' });

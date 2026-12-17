@@ -30,49 +30,54 @@ $lot += Connexion 'A. Preparation' 'dg' 'dg.demo' '03'
 $lot += Req 'A. Preparation' '04 - Identifiant de lInstitut DEMO-LOCAL' GET '/api/v1/instituts?q=DEMO-LOCAL' `
     -Tests @( (T-Statut 200), "if (j) { pm.environment.set('institutDemoId', String(j.donnees[0].id)); }" )
 
-# ---------- B. LA LISTE DES DEBITEURS (SGAC) ----------
-$lot += Req 'B. Liste des debiteurs' '05 - Les deux debiteurs de test, du plus endette au moins endette' GET '/api/v1/dettes?q=DM2509' `
+# ---------- B. LA LISTE DES DEBITEURS (SGAC) : L'ANNEE ET LA CLASSE SONT OBLIGATOIRES ----------
+$l25 = '/api/v1/dettes?anneeId={{annee2025Id}}&classeCode=L1&q=DM2509'
+
+$lot += Req 'B. Liste des debiteurs' '05 - Les annees : identifiants de 2025-2026 et de lannee active' GET '/api/v1/dettes/resume' `
     -Avant (Restaurer 'sgac') `
     -Tests @(
         (T-Statut 200),
-        (T-Verif 'Deux debiteurs, DM250902 (le plus endette) en premier' "var d = j.donnees; pm.expect(j.pagination.total).to.eql(2); pm.expect(d[0].matricule).to.eql('DM250902'); pm.expect(d[1].matricule).to.eql('DM250901'); ['etudiantId', 'matricule', 'nom', 'resteUsd', 'resteFc', 'resteEquivalentUsd', 'retardUsd', 'enRetard', 'annees'].forEach(function (k) { pm.expect(d[0]).to.have.property(k); });"),
-        (T-Verif 'DM250902 : 2025-2026 = 350 USD dus dont 300 en retard, et la dette de lannee en cours' "var d2 = j.donnees[0]; pm.expect(d2.annees.length).to.eql(2); var a = d2.annees.filter(function (x) { return x.annee === '2025-2026'; })[0]; pm.expect(a.resteUsd).to.eql('350.00'); pm.expect(a.retardUsd).to.eql('300.00'); pm.expect(a.classe).to.eql('L1'); pm.expect(Number(d2.resteUsd)).to.be.at.least(730);"),
-        (T-Verif 'DM250901 : une seule annee, tout est en retard' "var d1 = j.donnees[1]; pm.expect(d1.annees.length).to.eql(1); pm.expect(d1.annees[0].annee).to.eql('2025-2026'); pm.expect(Number(d1.resteUsd)).to.be.at.most(300); pm.expect(Number(d1.resteUsd)).to.be.above(0); pm.expect(d1.retardUsd).to.eql(d1.resteUsd); pm.expect(d1.enRetard).to.eql(true);"),
-        (T-Verif 'Les totaux couvrent la selection' "var s = j.donnees.reduce(function (x, r) { return x + Number(r.resteUsd); }, 0); pm.expect(Math.abs(s - Number(j.totaux.resteUsd))).to.be.below(0.011); pm.expect(j.totaux.debiteurs).to.eql(2); pm.expect(j.fcNonConverti).to.be.a('boolean'); pm.expect(j.annees).to.include('2025-2026');"),
-        "if (j) { pm.environment.set('dette2Id', j.donnees[0].etudiantId); pm.environment.set('dette1Id', j.donnees[1].etudiantId); var a = j.donnees[0].annees.filter(function (x) { return x.annee === '2025-2026'; })[0]; pm.environment.set('annee2025Id', String(a.anneeId)); }"
+        "if (j) { var a = j.annees.filter(function (x) { return x.annee === '2025-2026'; })[0]; pm.environment.set('annee2025Id', String(a.anneeId)); var b = j.annees.filter(function (x) { return x.estActive; })[0]; pm.environment.set('anneeActiveId', String(b.anneeId)); }"
     )
 
-$lot += Req 'B. Liste des debiteurs' '06 - Filtre sur une annee : seules les dettes de 2025-2026' GET '/api/v1/dettes?anneeId={{annee2025Id}}&q=DM2509' `
+$lot += Req 'B. Liste des debiteurs' '06 - 2025-2026, classe L1 : les deux debiteurs, du plus endette au moins endette' GET $l25 `
     -Tests @(
         (T-Statut 200),
-        (T-Verif 'Deux debiteurs, une annee chacun, DM250902 : 350.00' "pm.expect(j.pagination.total).to.eql(2); pm.expect(j.donnees.every(function (r) { return r.annees.length === 1 && r.annees[0].annee === '2025-2026'; })).to.eql(true); pm.expect(j.donnees[0].matricule).to.eql('DM250902'); pm.expect(j.donnees[0].resteUsd).to.eql('350.00');")
+        (T-Verif 'Deux debiteurs, DM250902 (le plus endette) en premier' "var d = j.donnees; pm.expect(j.pagination.total).to.eql(2); pm.expect(d[0].matricule).to.eql('DM250902'); pm.expect(d[1].matricule).to.eql('DM250901'); ['etudiantId', 'matricule', 'nom', 'resteUsd', 'resteFc', 'resteEquivalentUsd', 'retardUsd', 'enRetard', 'annees'].forEach(function (k) { pm.expect(d[0]).to.have.property(k); });"),
+        (T-Verif 'Une seule annee et une seule classe : chaque dette les precise' "pm.expect(j.annees).to.eql(['2025-2026']); pm.expect(j.donnees.every(function (r) { return r.annees.length === 1 && r.annees[0].annee === '2025-2026' && r.annees[0].classe === 'L1'; })).to.eql(true);"),
+        (T-Verif 'DM250902 : 350.00 dus dont 300.00 en retard' "var a = j.donnees[0].annees[0]; pm.expect(a.resteUsd).to.eql('350.00'); pm.expect(a.retardUsd).to.eql('300.00'); pm.expect(j.donnees[0].resteUsd).to.eql('350.00');"),
+        (T-Verif 'DM250901 (repris) : tout est en retard' "var d1 = j.donnees[1]; pm.expect(Number(d1.resteUsd)).to.be.at.most(300); pm.expect(Number(d1.resteUsd)).to.be.above(0); pm.expect(d1.retardUsd).to.eql(d1.resteUsd); pm.expect(d1.enRetard).to.eql(true);"),
+        (T-Verif 'Les totaux couvrent la selection' "var s = j.donnees.reduce(function (x, r) { return x + Number(r.resteUsd); }, 0); pm.expect(Math.abs(s - Number(j.totaux.resteUsd))).to.be.below(0.011); pm.expect(j.totaux.debiteurs).to.eql(2); pm.expect(j.fcNonConverti).to.be.a('boolean');"),
+        "if (j) { pm.environment.set('dette2Id', j.donnees[0].etudiantId); pm.environment.set('dette1Id', j.donnees[1].etudiantId); }"
     )
 
-$lot += Req 'B. Liste des debiteurs' '07 - En retard : les deux' GET '/api/v1/dettes?enRetard=true&q=DM2509' -Tests @( (T-Statut 200), (T-Verif 'Deux' "pm.expect(j.pagination.total).to.eql(2);") )
-$lot += Req 'B. Liste des debiteurs' '08 - Pas en retard : aucun' GET '/api/v1/dettes?enRetard=false&q=DM2509' -Tests @( (T-Statut 200), (T-Verif 'Aucun' "pm.expect(j.pagination.total).to.eql(0); pm.expect(j.totaux.debiteurs).to.eql(0);") )
-
-$lot += Req 'B. Liste des debiteurs' '09 - Minimum 700 USD : seulement DM250902' GET '/api/v1/dettes?minimum=700&q=DM2509' `
+$lot += Req 'B. Liste des debiteurs' '07 - En retard : les deux' GET ($l25 + '&enRetard=true') -Tests @( (T-Statut 200), (T-Verif 'Deux' "pm.expect(j.pagination.total).to.eql(2);") )
+$lot += Req 'B. Liste des debiteurs' '08 - Pas en retard : aucun' GET ($l25 + '&enRetard=false') -Tests @( (T-Statut 200), (T-Verif 'Aucun' "pm.expect(j.pagination.total).to.eql(0); pm.expect(j.totaux.debiteurs).to.eql(0);") )
+$lot += Req 'B. Liste des debiteurs' '09 - Minimum 320 USD : seulement DM250902' GET ($l25 + '&minimum=320') `
     -Tests @( (T-Statut 200), (T-Verif 'Un seul' "pm.expect(j.pagination.total).to.eql(1); pm.expect(j.donnees[0].matricule).to.eql('DM250902');") )
+$lot += Req 'B. Liste des debiteurs' '10 - Minimum 100000 USD : personne' GET ($l25 + '&minimum=100000') -Tests @( (T-Statut 200), (T-Verif 'Aucun' "pm.expect(j.pagination.total).to.eql(0);") )
 
-$lot += Req 'B. Liste des debiteurs' '10 - Minimum 100000 USD : personne' GET '/api/v1/dettes?minimum=100000&q=DM2509' `
+$lot += Req 'B. Liste des debiteurs' '11 - 2025-2026, classe L2 : personne (ils etaient en L1)' GET '/api/v1/dettes?anneeId={{annee2025Id}}&classeCode=L2&q=DM2509' `
     -Tests @( (T-Statut 200), (T-Verif 'Aucun' "pm.expect(j.pagination.total).to.eql(0);") )
 
-$lot += Req 'B. Liste des debiteurs' '11 - Classe L1 en 2025-2026 : les deux' GET '/api/v1/dettes?classeCode=L1&anneeId={{annee2025Id}}&q=DM2509' `
-    -Tests @( (T-Statut 200), (T-Verif 'Deux' "pm.expect(j.pagination.total).to.eql(2);") )
+$lot += Req 'B. Liste des debiteurs' '12 - Lannee active, classe L2 : DM250902, reinscrit malgre sa dette' GET '/api/v1/dettes?anneeId={{anneeActiveId}}&classeCode=L2&q=DM250902' `
+    -Tests @(
+        (T-Statut 200),
+        (T-Verif 'Un debiteur, une seule annee (celle de la liste), classe L2, au moins 380 USD' "pm.expect(j.pagination.total).to.eql(1); var a = j.donnees[0].annees; pm.expect(a.length).to.eql(1); pm.expect(a[0].annee).to.not.eql('2025-2026'); pm.expect(a[0].classe).to.eql('L2'); pm.expect(Number(a[0].resteUsd)).to.be.at.least(380);")
+    )
 
-$lot += Req 'B. Liste des debiteurs' '12 - Classe L2 en 2025-2026 : personne' GET '/api/v1/dettes?classeCode=L2&anneeId={{annee2025Id}}&q=DM2509' `
-    -Tests @( (T-Statut 200), (T-Verif 'Aucun' "pm.expect(j.pagination.total).to.eql(0);") )
-
-$lot += Req 'B. Liste des debiteurs' '13 - Pagination : une ligne par page, total 2' GET '/api/v1/dettes?limite=1&q=DM2509' `
+$lot += Req 'B. Liste des debiteurs' '13 - Pagination : une ligne par page, total 2' GET ($l25 + '&limite=1') `
     -Tests @( (T-Statut 200), (T-Verif 'Une ligne, mais les totaux couvrent les deux' "pm.expect(j.donnees.length).to.eql(1); pm.expect(j.pagination.total).to.eql(2); pm.expect(j.totaux.debiteurs).to.eql(2);") )
 
-$lot += Req 'B. Liste des debiteurs' '14 - Tri par nom : DM250901 (Abondji) d abord' GET '/api/v1/dettes?tri=nom&q=DM2509' `
+$lot += Req 'B. Liste des debiteurs' '14 - Tri par nom : DM250901 (Abondji) dabord' GET ($l25 + '&tri=nom') `
     -Tests @( (T-Statut 200), (T-Verif 'Ordre alphabetique' "pm.expect(j.donnees[0].matricule).to.eql('DM250901'); pm.expect(j.donnees[1].matricule).to.eql('DM250902');") )
 
-$lot += Req 'B. Liste des debiteurs' '15 - Tri inconnu = 400' GET '/api/v1/dettes?tri=xyz' -Tests @( (T-Statut 400) )
-$lot += Req 'B. Liste des debiteurs' '16 - Minimum negatif = 400' GET '/api/v1/dettes?minimum=-5' -Tests @( (T-Statut 400) )
-$lot += Req 'B. Liste des debiteurs' '17 - Annee inconnue = 404' GET '/api/v1/dettes?anneeId=999999' -Tests @( (T-Statut 404) )
-
+$lot += Req 'B. Liste des debiteurs' '15 - Tri inconnu = 400' GET ($l25 + '&tri=xyz') -Tests @( (T-Statut 400) )
+$lot += Req 'B. Liste des debiteurs' '16 - SANS annee = 400' GET '/api/v1/dettes?classeCode=L1' -Tests @( (T-Statut 400) )
+$lot += Req 'B. Liste des debiteurs' '17 - SANS classe = 400' GET '/api/v1/dettes?anneeId={{annee2025Id}}' -Tests @( (T-Statut 400) )
+$lot += Req 'B. Liste des debiteurs' '17b - Annee inconnue = 404' GET '/api/v1/dettes?anneeId=999999&classeCode=L1' -Tests @( (T-Statut 404) )
+$lot += Req 'B. Liste des debiteurs' '17c - Classe inconnue = 400' GET '/api/v1/dettes?anneeId={{annee2025Id}}&classeCode=Z9' -Tests @( (T-Statut 400) )
+$lot += Req 'B. Liste des debiteurs' '17d - Minimum negatif = 400' GET ($l25 + '&minimum=-5') -Tests @( (T-Statut 400) )
 # ---------- C. LE BADGE DU DG ----------
 $lot += Req 'C. Resume' '18 - Le resume : par annee et cumul des annees precedentes' GET '/api/v1/dettes/resume' `
     -Tests @(
@@ -171,7 +176,7 @@ $lot += Req 'F. Roles' '35 - Le Budget ne voit PAS le resume = 403' GET '/api/v1
 $lot += Req 'F. Roles' '36 - Le Budget ne voit PAS la fiche de dette = 403' GET '/api/v1/dettes/etudiant/{{dette1Id}}' -Tests @( (T-Statut 403) )
 $lot += Req 'F. Roles' '37 - Le Budget ne voit PAS le parcours = 403' GET '/api/v1/parcours/{{dette1Id}}' -Tests @( (T-Statut 403) )
 
-$lot += Req 'F. Roles' '38 - Le DG voit la liste (en choisissant linstitut)' GET '/api/v1/dettes?q=DM2509' `
+$lot += Req 'F. Roles' '38 - Le DG voit la liste (en choisissant linstitut)' GET '/api/v1/dettes?anneeId={{annee2025Id}}&classeCode=L1&q=DM2509' `
     -Avant (Restaurer 'dg') -Entetes $hDemo -Tests @( (T-Statut 200), (T-Verif 'Deux' "pm.expect(j.pagination.total).to.eql(2);") )
 $lot += Req 'F. Roles' '39 - Le DG voit le resume' GET '/api/v1/dettes/resume' -Entetes $hDemo -Tests @( (T-Statut 200) )
 $lot += Req 'F. Roles' '40 - Le DG voit le parcours' GET '/api/v1/parcours/{{dette2Id}}' -Entetes $hDemo -Tests @( (T-Statut 200) )
@@ -180,8 +185,8 @@ $lot += Req 'F. Roles' '41 - SANS jeton = 401' GET '/api/v1/dettes' -SansAuth -T
 # ---------- G. ISOLATION ----------
 $lot += Connexion 'G. Isolation' 'demob' 'sgac.demob' '42'
 
-$lot += Req 'G. Isolation' '43 - Les debiteurs de DEMO-LOCAL ne sont pas visibles' GET '/api/v1/dettes?q=DM2509' `
-    -Tests @( (T-Statut 200), (T-Verif 'Aucun' "pm.expect(j.pagination.total).to.eql(0);") )
+$lot += Req 'G. Isolation' '43 - Lannee de DEMO-LOCAL nest pas visible depuis un autre institut = 404' GET '/api/v1/dettes?anneeId={{annee2025Id}}&classeCode=L1&q=DM2509' `
+    -Tests @( (T-Statut 404) )
 $lot += Req 'G. Isolation' '44 - Parcours dun autre institut = 404' GET '/api/v1/parcours/{{dette2Id}}' -Tests @( (T-Statut 404) )
 $lot += Req 'G. Isolation' '45 - Fiche de dette dun autre institut = 404' GET '/api/v1/dettes/etudiant/{{dette2Id}}' -Tests @( (T-Statut 404) )
 $lot += Req 'G. Isolation' '46 - Guichet de dette dun autre institut = 404' GET '/api/v1/dettes/guichet?matricule=DM250902' -Tests @( (T-Statut 404) )

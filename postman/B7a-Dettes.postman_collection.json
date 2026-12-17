@@ -7,8 +7,8 @@
     "bearer": [
       {
         "value": "{{accessToken}}",
-        "type": "string",
-        "key": "token"
+        "key": "token",
+        "type": "string"
       }
     ],
     "type": "bearer"
@@ -90,8 +90,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -139,8 +139,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -188,8 +188,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -248,8 +248,8 @@
               ],
               "query": [
                 {
-                  "key": "q",
-                  "value": "DEMO-LOCAL"
+                  "value": "DEMO-LOCAL",
+                  "key": "q"
                 }
               ]
             }
@@ -261,7 +261,7 @@
       "name": "B. Liste des debiteurs",
       "item": [
         {
-          "name": "05 - Les deux debiteurs de test, du plus endette au moins endette",
+          "name": "05 - Les annees : identifiants de 2025-2026 et de lannee active",
           "event": [
             {
               "listen": "prerequest",
@@ -279,11 +279,7 @@
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
-                  "pm.test('Deux debiteurs, DM250902 (le plus endette) en premier', function () { var d = j.donnees; pm.expect(j.pagination.total).to.eql(2); pm.expect(d[0].matricule).to.eql('DM250902'); pm.expect(d[1].matricule).to.eql('DM250901'); ['etudiantId', 'matricule', 'nom', 'resteUsd', 'resteFc', 'resteEquivalentUsd', 'retardUsd', 'enRetard', 'annees'].forEach(function (k) { pm.expect(d[0]).to.have.property(k); }); });",
-                  "pm.test('DM250902 : 2025-2026 = 350 USD dus dont 300 en retard, et la dette de lannee en cours', function () { var d2 = j.donnees[0]; pm.expect(d2.annees.length).to.eql(2); var a = d2.annees.filter(function (x) { return x.annee === '2025-2026'; })[0]; pm.expect(a.resteUsd).to.eql('350.00'); pm.expect(a.retardUsd).to.eql('300.00'); pm.expect(a.classe).to.eql('L1'); pm.expect(Number(d2.resteUsd)).to.be.at.least(730); });",
-                  "pm.test('DM250901 : une seule annee, tout est en retard', function () { var d1 = j.donnees[1]; pm.expect(d1.annees.length).to.eql(1); pm.expect(d1.annees[0].annee).to.eql('2025-2026'); pm.expect(Number(d1.resteUsd)).to.be.at.most(300); pm.expect(Number(d1.resteUsd)).to.be.above(0); pm.expect(d1.retardUsd).to.eql(d1.resteUsd); pm.expect(d1.enRetard).to.eql(true); });",
-                  "pm.test('Les totaux couvrent la selection', function () { var s = j.donnees.reduce(function (x, r) { return x + Number(r.resteUsd); }, 0); pm.expect(Math.abs(s - Number(j.totaux.resteUsd))).to.be.below(0.011); pm.expect(j.totaux.debiteurs).to.eql(2); pm.expect(j.fcNonConverti).to.be.a('boolean'); pm.expect(j.annees).to.include('2025-2026'); });",
-                  "if (j) { pm.environment.set('dette2Id', j.donnees[0].etudiantId); pm.environment.set('dette1Id', j.donnees[1].etudiantId); var a = j.donnees[0].annees.filter(function (x) { return x.annee === '2025-2026'; })[0]; pm.environment.set('annee2025Id', String(a.anneeId)); }"
+                  "if (j) { var a = j.annees.filter(function (x) { return x.annee === '2025-2026'; })[0]; pm.environment.set('annee2025Id', String(a.anneeId)); var b = j.annees.filter(function (x) { return x.estActive; })[0]; pm.environment.set('anneeActiveId', String(b.anneeId)); }"
                 ],
                 "type": "text/javascript"
               }
@@ -293,26 +289,21 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/dettes?q=DM2509",
+              "raw": "{{baseUrl}}/api/v1/dettes/resume",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
                 "v1",
-                "dettes"
-              ],
-              "query": [
-                {
-                  "key": "q",
-                  "value": "DM2509"
-                }
+                "dettes",
+                "resume"
               ]
             }
           }
         },
         {
-          "name": "06 - Filtre sur une annee : seules les dettes de 2025-2026",
+          "name": "06 - 2025-2026, classe L1 : les deux debiteurs, du plus endette au moins endette",
           "event": [
             {
               "listen": "test",
@@ -320,7 +311,12 @@
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
-                  "pm.test('Deux debiteurs, une annee chacun, DM250902 : 350.00', function () { pm.expect(j.pagination.total).to.eql(2); pm.expect(j.donnees.every(function (r) { return r.annees.length === 1 && r.annees[0].annee === '2025-2026'; })).to.eql(true); pm.expect(j.donnees[0].matricule).to.eql('DM250902'); pm.expect(j.donnees[0].resteUsd).to.eql('350.00'); });"
+                  "pm.test('Deux debiteurs, DM250902 (le plus endette) en premier', function () { var d = j.donnees; pm.expect(j.pagination.total).to.eql(2); pm.expect(d[0].matricule).to.eql('DM250902'); pm.expect(d[1].matricule).to.eql('DM250901'); ['etudiantId', 'matricule', 'nom', 'resteUsd', 'resteFc', 'resteEquivalentUsd', 'retardUsd', 'enRetard', 'annees'].forEach(function (k) { pm.expect(d[0]).to.have.property(k); }); });",
+                  "pm.test('Une seule annee et une seule classe : chaque dette les precise', function () { pm.expect(j.annees).to.eql(['2025-2026']); pm.expect(j.donnees.every(function (r) { return r.annees.length === 1 && r.annees[0].annee === '2025-2026' && r.annees[0].classe === 'L1'; })).to.eql(true); });",
+                  "pm.test('DM250902 : 350.00 dus dont 300.00 en retard', function () { var a = j.donnees[0].annees[0]; pm.expect(a.resteUsd).to.eql('350.00'); pm.expect(a.retardUsd).to.eql('300.00'); pm.expect(j.donnees[0].resteUsd).to.eql('350.00'); });",
+                  "pm.test('DM250901 (repris) : tout est en retard', function () { var d1 = j.donnees[1]; pm.expect(Number(d1.resteUsd)).to.be.at.most(300); pm.expect(Number(d1.resteUsd)).to.be.above(0); pm.expect(d1.retardUsd).to.eql(d1.resteUsd); pm.expect(d1.enRetard).to.eql(true); });",
+                  "pm.test('Les totaux couvrent la selection', function () { var s = j.donnees.reduce(function (x, r) { return x + Number(r.resteUsd); }, 0); pm.expect(Math.abs(s - Number(j.totaux.resteUsd))).to.be.below(0.011); pm.expect(j.totaux.debiteurs).to.eql(2); pm.expect(j.fcNonConverti).to.be.a('boolean'); });",
+                  "if (j) { pm.environment.set('dette2Id', j.donnees[0].etudiantId); pm.environment.set('dette1Id', j.donnees[1].etudiantId); }"
                 ],
                 "type": "text/javascript"
               }
@@ -330,7 +326,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/dettes?anneeId={{annee2025Id}}&q=DM2509",
+              "raw": "{{baseUrl}}/api/v1/dettes?anneeId={{annee2025Id}}&classeCode=L1&q=DM2509",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -341,12 +337,16 @@
               ],
               "query": [
                 {
-                  "key": "anneeId",
-                  "value": "{{annee2025Id}}"
+                  "value": "{{annee2025Id}}",
+                  "key": "anneeId"
                 },
                 {
-                  "key": "q",
-                  "value": "DM2509"
+                  "value": "L1",
+                  "key": "classeCode"
+                },
+                {
+                  "value": "DM2509",
+                  "key": "q"
                 }
               ]
             }
@@ -371,7 +371,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/dettes?enRetard=true&q=DM2509",
+              "raw": "{{baseUrl}}/api/v1/dettes?anneeId={{annee2025Id}}&classeCode=L1&q=DM2509&enRetard=true",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -382,12 +382,20 @@
               ],
               "query": [
                 {
-                  "key": "enRetard",
-                  "value": "true"
+                  "value": "{{annee2025Id}}",
+                  "key": "anneeId"
                 },
                 {
-                  "key": "q",
-                  "value": "DM2509"
+                  "value": "L1",
+                  "key": "classeCode"
+                },
+                {
+                  "value": "DM2509",
+                  "key": "q"
+                },
+                {
+                  "value": "true",
+                  "key": "enRetard"
                 }
               ]
             }
@@ -412,7 +420,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/dettes?enRetard=false&q=DM2509",
+              "raw": "{{baseUrl}}/api/v1/dettes?anneeId={{annee2025Id}}&classeCode=L1&q=DM2509&enRetard=false",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -423,19 +431,27 @@
               ],
               "query": [
                 {
-                  "key": "enRetard",
-                  "value": "false"
+                  "value": "{{annee2025Id}}",
+                  "key": "anneeId"
                 },
                 {
-                  "key": "q",
-                  "value": "DM2509"
+                  "value": "L1",
+                  "key": "classeCode"
+                },
+                {
+                  "value": "DM2509",
+                  "key": "q"
+                },
+                {
+                  "value": "false",
+                  "key": "enRetard"
                 }
               ]
             }
           }
         },
         {
-          "name": "09 - Minimum 700 USD : seulement DM250902",
+          "name": "09 - Minimum 320 USD : seulement DM250902",
           "event": [
             {
               "listen": "test",
@@ -453,7 +469,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/dettes?minimum=700&q=DM2509",
+              "raw": "{{baseUrl}}/api/v1/dettes?anneeId={{annee2025Id}}&classeCode=L1&q=DM2509&minimum=320",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -464,12 +480,20 @@
               ],
               "query": [
                 {
-                  "key": "minimum",
-                  "value": "700"
+                  "value": "{{annee2025Id}}",
+                  "key": "anneeId"
                 },
                 {
-                  "key": "q",
-                  "value": "DM2509"
+                  "value": "L1",
+                  "key": "classeCode"
+                },
+                {
+                  "value": "DM2509",
+                  "key": "q"
+                },
+                {
+                  "value": "320",
+                  "key": "minimum"
                 }
               ]
             }
@@ -494,7 +518,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/dettes?minimum=100000&q=DM2509",
+              "raw": "{{baseUrl}}/api/v1/dettes?anneeId={{annee2025Id}}&classeCode=L1&q=DM2509&minimum=100000",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -505,64 +529,27 @@
               ],
               "query": [
                 {
-                  "key": "minimum",
-                  "value": "100000"
+                  "value": "{{annee2025Id}}",
+                  "key": "anneeId"
                 },
                 {
-                  "key": "q",
-                  "value": "DM2509"
+                  "value": "L1",
+                  "key": "classeCode"
+                },
+                {
+                  "value": "DM2509",
+                  "key": "q"
+                },
+                {
+                  "value": "100000",
+                  "key": "minimum"
                 }
               ]
             }
           }
         },
         {
-          "name": "11 - Classe L1 en 2025-2026 : les deux",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
-                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
-                  "pm.test('Deux', function () { pm.expect(j.pagination.total).to.eql(2); });"
-                ],
-                "type": "text/javascript"
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/dettes?classeCode=L1&anneeId={{annee2025Id}}&q=DM2509",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "dettes"
-              ],
-              "query": [
-                {
-                  "key": "classeCode",
-                  "value": "L1"
-                },
-                {
-                  "key": "anneeId",
-                  "value": "{{annee2025Id}}"
-                },
-                {
-                  "key": "q",
-                  "value": "DM2509"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "name": "12 - Classe L2 en 2025-2026 : personne",
+          "name": "11 - 2025-2026, classe L2 : personne (ils etaient en L1)",
           "event": [
             {
               "listen": "test",
@@ -580,7 +567,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/dettes?classeCode=L2&anneeId={{annee2025Id}}&q=DM2509",
+              "raw": "{{baseUrl}}/api/v1/dettes?anneeId={{annee2025Id}}&classeCode=L2&q=DM2509",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -591,16 +578,61 @@
               ],
               "query": [
                 {
-                  "key": "classeCode",
-                  "value": "L2"
+                  "value": "{{annee2025Id}}",
+                  "key": "anneeId"
                 },
                 {
-                  "key": "anneeId",
-                  "value": "{{annee2025Id}}"
+                  "value": "L2",
+                  "key": "classeCode"
                 },
                 {
-                  "key": "q",
-                  "value": "DM2509"
+                  "value": "DM2509",
+                  "key": "q"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "12 - Lannee active, classe L2 : DM250902, reinscrit malgre sa dette",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Un debiteur, une seule annee (celle de la liste), classe L2, au moins 380 USD', function () { pm.expect(j.pagination.total).to.eql(1); var a = j.donnees[0].annees; pm.expect(a.length).to.eql(1); pm.expect(a[0].annee).to.not.eql('2025-2026'); pm.expect(a[0].classe).to.eql('L2'); pm.expect(Number(a[0].resteUsd)).to.be.at.least(380); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dettes?anneeId={{anneeActiveId}}&classeCode=L2&q=DM250902",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dettes"
+              ],
+              "query": [
+                {
+                  "value": "{{anneeActiveId}}",
+                  "key": "anneeId"
+                },
+                {
+                  "value": "L2",
+                  "key": "classeCode"
+                },
+                {
+                  "value": "DM250902",
+                  "key": "q"
                 }
               ]
             }
@@ -625,7 +657,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/dettes?limite=1&q=DM2509",
+              "raw": "{{baseUrl}}/api/v1/dettes?anneeId={{annee2025Id}}&classeCode=L1&q=DM2509&limite=1",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -636,19 +668,27 @@
               ],
               "query": [
                 {
-                  "key": "limite",
-                  "value": "1"
+                  "value": "{{annee2025Id}}",
+                  "key": "anneeId"
                 },
                 {
-                  "key": "q",
-                  "value": "DM2509"
+                  "value": "L1",
+                  "key": "classeCode"
+                },
+                {
+                  "value": "DM2509",
+                  "key": "q"
+                },
+                {
+                  "value": "1",
+                  "key": "limite"
                 }
               ]
             }
           }
         },
         {
-          "name": "14 - Tri par nom : DM250901 (Abondji) d abord",
+          "name": "14 - Tri par nom : DM250901 (Abondji) dabord",
           "event": [
             {
               "listen": "test",
@@ -666,7 +706,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/dettes?tri=nom&q=DM2509",
+              "raw": "{{baseUrl}}/api/v1/dettes?anneeId={{annee2025Id}}&classeCode=L1&q=DM2509&tri=nom",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -677,12 +717,20 @@
               ],
               "query": [
                 {
-                  "key": "tri",
-                  "value": "nom"
+                  "value": "{{annee2025Id}}",
+                  "key": "anneeId"
                 },
                 {
-                  "key": "q",
-                  "value": "DM2509"
+                  "value": "L1",
+                  "key": "classeCode"
+                },
+                {
+                  "value": "DM2509",
+                  "key": "q"
+                },
+                {
+                  "value": "nom",
+                  "key": "tri"
                 }
               ]
             }
@@ -706,7 +754,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/dettes?tri=xyz",
+              "raw": "{{baseUrl}}/api/v1/dettes?anneeId={{annee2025Id}}&classeCode=L1&q=DM2509&tri=xyz",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -717,15 +765,27 @@
               ],
               "query": [
                 {
-                  "key": "tri",
-                  "value": "xyz"
+                  "value": "{{annee2025Id}}",
+                  "key": "anneeId"
+                },
+                {
+                  "value": "L1",
+                  "key": "classeCode"
+                },
+                {
+                  "value": "DM2509",
+                  "key": "q"
+                },
+                {
+                  "value": "xyz",
+                  "key": "tri"
                 }
               ]
             }
           }
         },
         {
-          "name": "16 - Minimum negatif = 400",
+          "name": "16 - SANS annee = 400",
           "event": [
             {
               "listen": "test",
@@ -742,7 +802,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/dettes?minimum=-5",
+              "raw": "{{baseUrl}}/api/v1/dettes?classeCode=L1",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -753,15 +813,51 @@
               ],
               "query": [
                 {
-                  "key": "minimum",
-                  "value": "-5"
+                  "value": "L1",
+                  "key": "classeCode"
                 }
               ]
             }
           }
         },
         {
-          "name": "17 - Annee inconnue = 404",
+          "name": "17 - SANS classe = 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dettes?anneeId={{annee2025Id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dettes"
+              ],
+              "query": [
+                {
+                  "value": "{{annee2025Id}}",
+                  "key": "anneeId"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "17b - Annee inconnue = 404",
           "event": [
             {
               "listen": "test",
@@ -778,7 +874,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/dettes?anneeId=999999",
+              "raw": "{{baseUrl}}/api/v1/dettes?anneeId=999999&classeCode=L1",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -789,8 +885,100 @@
               ],
               "query": [
                 {
-                  "key": "anneeId",
-                  "value": "999999"
+                  "value": "999999",
+                  "key": "anneeId"
+                },
+                {
+                  "value": "L1",
+                  "key": "classeCode"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "17c - Classe inconnue = 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dettes?anneeId={{annee2025Id}}&classeCode=Z9",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dettes"
+              ],
+              "query": [
+                {
+                  "value": "{{annee2025Id}}",
+                  "key": "anneeId"
+                },
+                {
+                  "value": "Z9",
+                  "key": "classeCode"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "17d - Minimum negatif = 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dettes?anneeId={{annee2025Id}}&classeCode=L1&q=DM2509&minimum=-5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dettes"
+              ],
+              "query": [
+                {
+                  "value": "{{annee2025Id}}",
+                  "key": "anneeId"
+                },
+                {
+                  "value": "L1",
+                  "key": "classeCode"
+                },
+                {
+                  "value": "DM2509",
+                  "key": "q"
+                },
+                {
+                  "value": "-5",
+                  "key": "minimum"
                 }
               ]
             }
@@ -1081,8 +1269,8 @@
               ],
               "query": [
                 {
-                  "key": "matricule",
-                  "value": "DM250902"
+                  "value": "DM250902",
+                  "key": "matricule"
                 }
               ]
             }
@@ -1120,8 +1308,8 @@
               ],
               "query": [
                 {
-                  "key": "matricule",
-                  "value": "DM250901"
+                  "value": "DM250901",
+                  "key": "matricule"
                 }
               ]
             }
@@ -1157,8 +1345,8 @@
               ],
               "query": [
                 {
-                  "key": "matricule",
-                  "value": "ZZ999999"
+                  "value": "ZZ999999",
+                  "key": "matricule"
                 }
               ]
             }
@@ -1194,8 +1382,8 @@
               ],
               "query": [
                 {
-                  "key": "matricule",
-                  "value": "DM250901"
+                  "value": "DM250901",
+                  "key": "matricule"
                 }
               ]
             }
@@ -1233,12 +1421,12 @@
               ],
               "query": [
                 {
-                  "key": "matricule",
-                  "value": "DM250901"
+                  "value": "DM250901",
+                  "key": "matricule"
                 },
                 {
-                  "key": "anneeId",
-                  "value": "{{annee2025Id}}"
+                  "value": "{{annee2025Id}}",
+                  "key": "anneeId"
                 }
               ]
             }
@@ -1264,12 +1452,12 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               },
               {
-                "key": "Idempotency-Key",
-                "value": "da1-{{suffixe}}"
+                "value": "da1-{{suffixe}}",
+                "key": "Idempotency-Key"
               }
             ],
             "url": {
@@ -1285,7 +1473,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"devise\": \"USD\",\r\n  \"mode\": \"ESPECES\",\r\n  \"fraisId\": \"{{fraisAncienId}}\",\r\n  \"montant\": 1,\r\n  \"matricule\": \"DM250901\"\r\n}",
+              "raw": "{\r\n  \"fraisId\": \"{{fraisAncienId}}\",\r\n  \"devise\": \"USD\",\r\n  \"mode\": \"ESPECES\",\r\n  \"montant\": 1,\r\n  \"matricule\": \"DM250901\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1326,12 +1514,12 @@
               ],
               "query": [
                 {
-                  "key": "matricule",
-                  "value": "DM250901"
+                  "value": "DM250901",
+                  "key": "matricule"
                 },
                 {
-                  "key": "anneeId",
-                  "value": "{{annee2025Id}}"
+                  "value": "{{annee2025Id}}",
+                  "key": "anneeId"
                 }
               ]
             }
@@ -1368,8 +1556,8 @@
               ],
               "query": [
                 {
-                  "key": "paiementId",
-                  "value": "{{paiementAncienId}}"
+                  "value": "{{paiementAncienId}}",
+                  "key": "paiementId"
                 }
               ]
             }
@@ -1586,12 +1774,12 @@
             "method": "GET",
             "header": [
               {
-                "key": "X-Institut-Id",
-                "value": "{{institutDemoId}}"
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/dettes?q=DM2509",
+              "raw": "{{baseUrl}}/api/v1/dettes?anneeId={{annee2025Id}}&classeCode=L1&q=DM2509",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -1602,8 +1790,16 @@
               ],
               "query": [
                 {
-                  "key": "q",
-                  "value": "DM2509"
+                  "value": "{{annee2025Id}}",
+                  "key": "anneeId"
+                },
+                {
+                  "value": "L1",
+                  "key": "classeCode"
+                },
+                {
+                  "value": "DM2509",
+                  "key": "q"
                 }
               ]
             }
@@ -1627,8 +1823,8 @@
             "method": "GET",
             "header": [
               {
-                "key": "X-Institut-Id",
-                "value": "{{institutDemoId}}"
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
               }
             ],
             "url": {
@@ -1663,8 +1859,8 @@
             "method": "GET",
             "header": [
               {
-                "key": "X-Institut-Id",
-                "value": "{{institutDemoId}}"
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
               }
             ],
             "url": {
@@ -1738,8 +1934,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -1769,15 +1965,14 @@
           }
         },
         {
-          "name": "43 - Les debiteurs de DEMO-LOCAL ne sont pas visibles",
+          "name": "43 - Lannee de DEMO-LOCAL nest pas visible depuis un autre institut = 404",
           "event": [
             {
               "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
-                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
-                  "pm.test('Aucun', function () { pm.expect(j.pagination.total).to.eql(0); });"
+                  "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
                 ],
                 "type": "text/javascript"
               }
@@ -1787,7 +1982,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/dettes?q=DM2509",
+              "raw": "{{baseUrl}}/api/v1/dettes?anneeId={{annee2025Id}}&classeCode=L1&q=DM2509",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -1798,8 +1993,16 @@
               ],
               "query": [
                 {
-                  "key": "q",
-                  "value": "DM2509"
+                  "value": "{{annee2025Id}}",
+                  "key": "anneeId"
+                },
+                {
+                  "value": "L1",
+                  "key": "classeCode"
+                },
+                {
+                  "value": "DM2509",
+                  "key": "q"
                 }
               ]
             }
@@ -1898,8 +2101,8 @@
               ],
               "query": [
                 {
-                  "key": "matricule",
-                  "value": "DM250902"
+                  "value": "DM250902",
+                  "key": "matricule"
                 }
               ]
             }

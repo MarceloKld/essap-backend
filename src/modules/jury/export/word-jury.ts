@@ -1,13 +1,15 @@
 /**
- * LA LISTE POUR LE JURY EN WORD (bibliothèque « docx »). A4 paysage, en-tête de tableau répété sur chaque page,
- * lignes à dette ancienne en jaune, numéros de page.
+ * LA LISTE POUR LE JURY EN WORD (bibliothèque « docx »). A4 paysage, logo de l'institut en haut à gauche, en-tête de tableau
+ * répété sur chaque page, lignes à dette ancienne en jaune, numéros de page.
  */
 import {
-  AlignmentType, Document, Footer, PageNumber, PageOrientation, Packer, Paragraph, ShadingType, Table, TableCell, TableRow, TextRun, WidthType,
+  AlignmentType, Document, Footer, ImageRun, PageNumber, PageOrientation, Packer, Paragraph, ShadingType, Table, TableBorders, TableCell, TableRow,
+  TextRun, WidthType,
 } from 'docx';
 import { libelleStatut } from '../calculs-jury.js';
 import type { ListeJury } from '../types-jury.js';
 import { dateHeure, lignesFiltre, montantFr, nomInstitut, pourcentageFr, texteDetteAncienne, titreListe } from './libelles-jury.js';
+import { tailleLogo, type LogoInstitut } from './logo.js';
 
 const BLEU = '1F3A5F';
 const GRIS = '5F6B7A';
@@ -38,7 +40,7 @@ const ligneTexte = (texte: string, taille: number, options: { gras?: boolean; co
     children: [new TextRun({ text: texte, size: taille, bold: options.gras === true, italics: options.italique === true, ...(options.couleur ? { color: options.couleur } : {}) })],
   });
 
-export async function construireWordJury(l: ListeJury, utilisateur: string, extraitLe: Date): Promise<Buffer> {
+export async function construireWordJury(l: ListeJury, utilisateur: string, extraitLe: Date, logo: LogoInstitut | null = null): Promise<Buffer> {
   const largeurs = [500, 1400, 3700, 800, 1300, 1300, 1300, 900, 1900, 2298]; // total : 15 398 (A4 paysage, marges de 1,27 cm)
   const titres = ['N°', 'Matricule', 'Nom', 'Classe', 'Total dû (USD)', 'Total payé (USD)', 'Reste (USD)', '% payé', 'Situation', 'Dette ancienne (année, classe)'];
   const droites = [true, false, false, false, true, true, true, true, false, false];
@@ -101,6 +103,30 @@ export async function construireWordJury(l: ListeJury, utilisateur: string, extr
     ligneTexte('', 12, { apres: 80 }),
   ];
 
+  // Avec un logo : un tableau SANS bordure à deux cases (logo à gauche, textes à droite)
+  const tl = logo ? tailleLogo(logo, 96, 80) : null;
+  const blocEnTete: (Paragraph | Table)[] =
+    logo && tl
+      ? [
+          new Table({
+            width: { size: 15398, type: WidthType.DXA },
+            columnWidths: [1900, 13498],
+            borders: TableBorders.NONE,
+            rows: [
+              new TableRow({
+                children: [
+                  new TableCell({
+                    width: { size: 1900, type: WidthType.DXA },
+                    children: [new Paragraph({ children: [new ImageRun({ type: 'png', data: logo.png, transformation: { width: tl.largeur, height: tl.hauteur } })] })],
+                  }),
+                  new TableCell({ width: { size: 13498, type: WidthType.DXA }, children: enTeteDocument }),
+                ],
+              }),
+            ],
+          }),
+        ]
+      : enTeteDocument;
+
   const doc = new Document({
     creator: utilisateur,
     title: titreListe(l),
@@ -129,7 +155,7 @@ export async function construireWordJury(l: ListeJury, utilisateur: string, extr
           }),
         },
         children: [
-          ...enTeteDocument,
+          ...blocEnTete,
           l.donnees.length > 0
             ? new Table({ width: { size: 15398, type: WidthType.DXA }, columnWidths: largeurs, rows: [enTete, ...lignes, total] })
             : ligneTexte('Aucun étudiant ne correspond à ce filtre.', 20, { italique: true, couleur: GRIS }),

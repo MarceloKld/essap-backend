@@ -13,6 +13,7 @@ import { construireExcelJury } from './export/excel-jury.js';
 import { nomFichierJury } from './export/libelles-jury.js';
 import { construirePdfAffichage, construirePdfJury } from './export/pdf-jury.js';
 import { construireWordJury } from './export/word-jury.js';
+import { LogoInstitutService } from './export/logo-institut.service.js';
 import { JuryService } from './jury.service.js';
 
 export type FormatExport = 'xlsx' | 'docx' | 'pdf';
@@ -52,6 +53,7 @@ export class JuryExportService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly jury: JuryService,
+    private readonly logos: LogoInstitutService,
   ) {}
 
   async liste(acteur: PayloadAcces, institutId: number, q: ListeJuryDto, format: FormatExport, ctx: ContexteRequete): Promise<FichierExporte> {
@@ -61,9 +63,9 @@ export class JuryExportService {
     const par = await this.nomUtilisateur(acteur.sub);
 
     const tampon =
-      format === 'xlsx' ? await construireExcelJury(liste, par, extraitLe)
-      : format === 'docx' ? await construireWordJury(liste, par, extraitLe)
-      : await construirePdfJury(liste, par, extraitLe);
+      format === 'xlsx' ? await construireExcelJury(liste, par, extraitLe, await this.logos.charger(institutId))
+      : format === 'docx' ? await construireWordJury(liste, par, extraitLe, await this.logos.charger(institutId))
+      : await construirePdfJury(liste, par, extraitLe, await this.logos.charger(institutId));
     const nomFichier = nomFichierJury(liste, 'liste-jury', format);
 
     await this.audit.enregistrer({
@@ -82,7 +84,7 @@ export class JuryExportService {
     const affichage = await this.jury.affichage(institutId, q);
     const extraitLe = new Date();
     const par = await this.nomUtilisateur(acteur.sub);
-    const tampon = await construirePdfAffichage(affichage, par, extraitLe);
+    const tampon = await construirePdfAffichage(affichage, par, extraitLe, await this.logos.charger(institutId));
     const nomFichier = nomFichierJury(affichage, 'affichage', 'pdf');
 
     await this.audit.enregistrer({

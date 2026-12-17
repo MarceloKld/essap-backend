@@ -4,6 +4,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { reponsePaginee } from '../../common/dto/pagination.dto.js';
 import { centimesVersTexte, decimalVersCentimes } from '../../common/utils/argent.js';
 import { dateDuJour } from '../paiements/calculs-paiement.js';
+import { resoudreClasse } from '../etudiants/etudiants.commun.js';
 import {
   arbreDeTranches, equivalentEnUsd, fraisDeLEtudiant, totauxDette,
   type FraisEtudiant, type FraisImpayes, type TotauxDette, type TypeInscriptionImpayes,
@@ -95,13 +96,14 @@ export class DettesService {
   // =====================================================================
   async lister(institutId: number, f: ListerDettesDto) {
     const aujourdhui = dateDuJour();
-    const annees = await this.annees(institutId, f.anneeId);
+    const annees = await this.annees(institutId, f.anneeId); // 404 si l'année n'existe pas dans cet institut
+    const classe = await resoudreClasse(this.prisma, institutId, f.classeCode, f.filiereCode); // 400 si la classe est inconnue
     const taux = await this.tauxCourant(institutId);
 
     const parEtudiant = new Map<string, Debiteur>();
     for (const annee of annees) {
       for (const ev of await this.evaluerAnnee(institutId, annee.id, aujourdhui)) {
-        if (f.classeCode && ev.classe.code !== f.classeCode) continue;
+        if (ev.classe.id !== classe.id) continue;
         if (ev.totaux.resteUsd + ev.totaux.resteFc === 0) continue;
         const d = parEtudiant.get(ev.etudiantId) ?? { etudiantId: ev.etudiantId, matricule: ev.matricule, nom: ev.nom, resteUsd: 0, resteFc: 0, retardUsd: 0, retardFc: 0, annees: [] };
         d.resteUsd += ev.totaux.resteUsd;

@@ -1,11 +1,13 @@
 /**
  * LA LISTE POUR LE JURY EN EXCEL (ExcelJS). Deux feuilles : « Liste » et « Statistiques ».
  * Les montants sont de vrais nombres ; les totaux sont des formules SOUS.TOTAL : ils suivent les filtres appliqués dans Excel.
+ * L'en-tête est COMPACT (le filtre tient sur une seule ligne fusionnée) : on ne fige que 6 lignes en haut.
  */
 import ExcelJS from 'exceljs';
 import { libelleStatut } from '../calculs-jury.js';
 import type { ListeJury } from '../types-jury.js';
 import { dateHeure, lignesFiltre, nomInstitut, texteDetteAncienne, titreListe } from './libelles-jury.js';
+import { tailleLogo, type LogoInstitut } from './logo.js';
 
 const BLEU = 'FF1F3A5F';
 const GRIS = 'FF5F6B7A';
@@ -15,37 +17,46 @@ const ROSE = 'FFF8D7DA';
 const ROUGE = 'FFB3261E';
 const FORMAT_MONTANT = '#,##0.00';
 const FORMAT_POURCENT = '0.0%';
+const NB_COLONNES = 12;
 
 const remplir = (couleur: string): ExcelJS.Fill => ({ type: 'pattern', pattern: 'solid', fgColor: { argb: couleur } });
 const echapper = (texte: string): string => texte.replace(/&/g, '&&'); // « & » est un caractère spécial des pieds de page Excel
 
-export async function construireExcelJury(l: ListeJury, utilisateur: string, extraitLe: Date): Promise<Buffer> {
+export async function construireExcelJury(l: ListeJury, utilisateur: string, extraitLe: Date, logo: LogoInstitut | null = null): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   wb.creator = utilisateur;
   wb.created = extraitLe;
 
   // ------------------------------------------------------------------ Feuille « Liste »
   const ws = wb.addWorksheet('Liste');
-  ws.getCell('A1').value = nomInstitut(l);
-  ws.getCell('A1').font = { bold: true, size: 14, color: { argb: BLEU } };
-  ws.getCell('A2').value = titreListe(l);
-  ws.getCell('A2').font = { bold: true, size: 12 };
-  ws.getCell('A3').value = `Extrait le ${dateHeure(extraitLe)} (heure de Kinshasa) par ${utilisateur}`;
-  ws.getCell('A3').font = { italic: true, color: { argb: GRIS } };
-  let ligne = 3;
-  for (const texte of lignesFiltre(l)) {
-    ligne += 1;
-    ws.getCell(ligne, 1).value = texte;
-    ws.getCell(ligne, 1).font = { size: 9, color: { argb: GRIS } };
+  const colTexte = logo ? 3 : 1; // avec un logo, il occupe les colonnes A et B et le texte commence en C
+  ws.getCell(1, colTexte).value = nomInstitut(l);
+  ws.getCell(1, colTexte).font = { bold: true, size: 14, color: { argb: BLEU } };
+  ws.getCell(2, colTexte).value = titreListe(l);
+  ws.getCell(2, colTexte).font = { bold: true, size: 12 };
+  ws.getCell(3, colTexte).value = `Extrait le ${dateHeure(extraitLe)} (heure de Kinshasa) par ${utilisateur}`;
+  ws.getCell(3, colTexte).font = { italic: true, color: { argb: GRIS } };
+
+  // Le filtre appliqué, en toutes lettres, sur UNE ligne fusionnée (et non sept lignes figées en haut)
+  const texteFiltre = lignesFiltre(l).join('   |   ');
+  ws.mergeCells(4, colTexte, 4, NB_COLONNES);
+  ws.getCell(4, colTexte).value = texteFiltre;
+  ws.getCell(4, colTexte).font = { size: 9, color: { argb: GRIS } };
+  ws.getCell(4, colTexte).alignment = { wrapText: true, vertical: 'top' };
+  ws.getRow(4).height = Math.max(26, Math.ceil(texteFiltre.length / 180) * 12 + 4);
+
+  if (logo) {
+    const t = tailleLogo(logo, 86, 62);
+    const id = wb.addImage({ buffer: logo.png as unknown as ExcelJS.Buffer, extension: 'png' });
+    ws.addImage(id, { tl: { col: 0.15, row: 0.15 }, ext: { width: t.largeur, height: t.hauteur }, editAs: 'oneCell' });
   }
-  ligne += 2;
-  const entete = ligne;
+  const entete = 6;
 
   const colonnes = [
-    { titre: 'N°', largeur: 6 }, { titre: 'Matricule', largeur: 14 }, { titre: 'Nom', largeur: 36 }, { titre: 'Sexe', largeur: 7 },
-    { titre: 'Classe', largeur: 9 }, { titre: 'Total dû (USD)', largeur: 15 }, { titre: 'Total payé (USD)', largeur: 16 },
-    { titre: 'Reste (USD)', largeur: 15 }, { titre: '% payé', largeur: 9 }, { titre: 'Situation', largeur: 26 },
-    { titre: 'Dette ancienne (USD)', largeur: 19 }, { titre: "Détail de la dette ancienne (année, classe)", largeur: 48 },
+    { titre: 'N°', largeur: 7 }, { titre: 'Matricule', largeur: 14 }, { titre: 'Nom', largeur: 36 }, { titre: 'Sexe', largeur: 8 },
+    { titre: 'Classe', largeur: 10 }, { titre: 'Total dû (USD)', largeur: 18 }, { titre: 'Total payé (USD)', largeur: 19 },
+    { titre: 'Reste (USD)', largeur: 17 }, { titre: '% payé', largeur: 10 }, { titre: 'Situation', largeur: 26 },
+    { titre: 'Dette ancienne (USD)', largeur: 21 }, { titre: "Détail de la dette ancienne (année, classe)", largeur: 48 },
   ];
   colonnes.forEach((c, i) => {
     ws.getColumn(i + 1).width = c.largeur;
