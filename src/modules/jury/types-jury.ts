@@ -48,6 +48,8 @@ export interface ListeJury {
   seuils: Seuils;
   taux: string | null;
   fcNonConverti: boolean;
+  /** Renseigné seulement pour la liste d'un instantané figé */
+  instantane?: { id: string; libelle: string; figeLe: string; figePar: string | null } | null;
   donnees: LigneListe[]; // TOUTES les lignes retenues (la pagination se fait à la sortie)
   totaux: { etudiants: number; totalDu: string; totalPaye: string; reste: string; pourcentage: number };
   statistiques: StatsClasse;

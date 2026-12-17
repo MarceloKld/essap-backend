@@ -15,6 +15,7 @@ import { construirePdfAffichage, construirePdfJury } from './export/pdf-jury.js'
 import { construireWordJury } from './export/word-jury.js';
 import { LogoInstitutService } from './export/logo-institut.service.js';
 import { JuryService } from './jury.service.js';
+import type { AffichageJury, ListeJury } from './types-jury.js';
 
 export type FormatExport = 'xlsx' | 'docx' | 'pdf';
 
@@ -33,6 +34,7 @@ export interface ExportTrace {
   creeLe: string;
   utilisateur: { nomUtilisateur: string; nom: string } | null;
   type: string | null; // LISTE ou AFFICHAGE
+  instantane: string | null; // le nom de l'instantané figé, si l'export en vient
   format: string | null;
   fichier: string | null;
   annee: string | null;
@@ -78,6 +80,55 @@ export class JuryExportService {
       ...ctx,
     });
     return { tampon, nomFichier, type: TYPES[format] };
+  }
+
+  /** Exporte une liste DÉJÀ CONSTRUITE (celle d'un instantané figé) : mêmes fichiers, même traçabilité, avec le nom de l'instantané. */
+  async listeFigee(acteur: PayloadAcces, institutId: number, liste: ListeJury, format: FormatExport, instantane: { id: string; libelle: string }, ctx: ContexteRequete): Promise<FichierExporte> {
+    const extraitLe = new Date();
+    const par = await this.nomUtilisateur(acteur.sub);
+    const logo = await this.logos.charger(institutId);
+    const tampon =
+      format === 'xlsx' ? await construireExcelJury(liste, par, extraitLe, logo)
+      : format === 'docx' ? await construireWordJury(liste, par, extraitLe, logo)
+      : await construirePdfJury(liste, par, extraitLe, logo);
+    const nomFichier = this.nomInstantane(nomFichierJury(liste, 'liste-jury', format), instantane.libelle, format);
+
+    await this.audit.enregistrer({
+      action: 'JURY_EXPORT', utilisateurId: acteur.sub, institutId, entite: 'jury_exports', entiteId: `${liste.classe.code}-${liste.anneeScolaire.libelle}`,
+      details: {
+        type: 'LISTE', format, fichier: nomFichier, annee: liste.anneeScolaire.libelle, classe: liste.classe.code, dateReference: liste.dateReference,
+        statut: liste.filtre.statut, pourcentageMin: liste.filtre.pourcentageMin, pourcentageMax: liste.filtre.pourcentageMax, sexe: liste.filtre.sexe,
+        detteAncienne: liste.filtre.detteAncienne, recherche: liste.filtre.recherche, lignes: liste.donnees.length,
+        instantane: instantane.libelle, instantaneId: instantane.id,
+      },
+      ...ctx,
+    });
+    return { tampon, nomFichier, type: TYPES[format] };
+  }
+
+  /** La liste d'affichage d'un instantané figé (PDF), tracée comme les autres exports. */
+  async affichageFige(acteur: PayloadAcces, institutId: number, affichage: AffichageJury, sexe: 'M' | 'F' | null, instantane: { id: string; libelle: string }, ctx: ContexteRequete): Promise<FichierExporte> {
+    const extraitLe = new Date();
+    const par = await this.nomUtilisateur(acteur.sub);
+    const tampon = await construirePdfAffichage(affichage, par, extraitLe, await this.logos.charger(institutId));
+    const nomFichier = this.nomInstantane(nomFichierJury(affichage, 'affichage', 'pdf'), instantane.libelle, 'pdf');
+
+    await this.audit.enregistrer({
+      action: 'JURY_EXPORT', utilisateurId: acteur.sub, institutId, entite: 'jury_exports', entiteId: `${affichage.classe.code}-${affichage.anneeScolaire.libelle}`,
+      details: {
+        type: 'AFFICHAGE', format: 'pdf', fichier: nomFichier, annee: affichage.anneeScolaire.libelle, classe: affichage.classe.code, dateReference: affichage.dateReference,
+        statut: null, pourcentageMin: null, pourcentageMax: null, sexe, detteAncienne: null, recherche: null, lignes: affichage.effectifs.total,
+        instantane: instantane.libelle, instantaneId: instantane.id,
+      },
+      ...ctx,
+    });
+    return { tampon, nomFichier, type: TYPES.pdf };
+  }
+
+  /** liste-jury-L1-2026-2027.xlsx devient liste-jury-L1-2026-2027-instantane-Veille-de-la-deliberation.xlsx */
+  private nomInstantane(nom: string, libelle: string, extension: string): string {
+    const sain = libelle.replace(/[^A-Za-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+    return nom.replace(new RegExp(`\\.${extension}$`), `-instantane-${sain}.${extension}`);
   }
 
   async affichagePdf(acteur: PayloadAcces, institutId: number, q: AffichageJuryDto, ctx: ContexteRequete): Promise<FichierExporte> {
@@ -131,7 +182,7 @@ export class JuryExportService {
         id: String(e.id), // l'identifiant est un grand nombre : on le renvoie en texte
         creeLe: e.creeLe.toISOString(),
         utilisateur: e.utilisateur ? { nomUtilisateur: e.utilisateur.nomUtilisateur, nom: [e.utilisateur.nom, e.utilisateur.postnom, e.utilisateur.prenom].filter(Boolean).join(' ') } : null,
-        type: texte('type'), format: texte('format'), fichier: texte('fichier'), annee: texte('annee'), classe: texte('classe'), dateReference: texte('dateReference'),
+        type: texte('type'), format: texte('format'), fichier: texte('fichier'), annee: texte('annee'), classe: texte('classe'), dateReference: texte('dateReference'), instantane: texte('instantane'),
         filtre: {
           statut: texte('statut'), pourcentageMin: nombre('pourcentageMin'), pourcentageMax: nombre('pourcentageMax'),
           sexe: texte('sexe'), detteAncienne: booleen('detteAncienne'), recherche: texte('recherche'),

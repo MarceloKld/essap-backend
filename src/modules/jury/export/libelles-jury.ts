@@ -52,7 +52,10 @@ const tauxTexte = (taux: string): string => {
 /** Le filtre appliqué, en toutes lettres, ligne par ligne : il figure en tête de chaque fichier. */
 export function lignesFiltre(l: ListeJury): string[] {
   const f = l.filtre;
-  const lignes = [
+  const lignes: string[] = [
+    ...(l.instantane
+      ? [`Instantané figé le ${dateHeure(l.instantane.figeLe)}${l.instantane.figePar ? ` par ${l.instantane.figePar}` : ''} : « ${l.instantane.libelle} » (les paiements et les frais enregistrés depuis ne sont pas pris en compte)`]
+      : []),
     `Classe : ${l.classe.code} - ${l.classe.filiere}`,
     `Année scolaire : ${l.anneeScolaire.libelle}`,
     l.dateReference ? `Situation arrêtée à la fin du ${dateFr(l.dateReference)}` : 'Situation actuelle',

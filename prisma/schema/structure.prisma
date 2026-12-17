@@ -47,6 +47,7 @@ model Institut {
   categoriesDepense CategorieDepense[]
   depenses Depense[]
   cloturesCaisse ClotureCaisse[]
+  instantanesJury InstantaneJury[]
 
   @@map("instituts")
 }
@@ -89,6 +90,7 @@ model AnneeScolaire {
   @@unique([institutId, libelle])
   demandesAnnee DemandeInscription[]
   depenses Depense[]
+  instantanesJury InstantaneJury[]
 
   @@map("annees_scolaires")
 }

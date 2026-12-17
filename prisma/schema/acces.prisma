@@ -44,6 +44,7 @@ model Utilisateur {
   accesInstituts         AccesInstitut[]
 
   @@index([institutId, roleId])
+  instantanesJury InstantaneJury[]
   @@map("utilisateurs")
 }
 

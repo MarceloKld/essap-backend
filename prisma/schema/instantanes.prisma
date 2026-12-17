@@ -1,0 +1,30 @@
+// ============================================================
+//  INSTANTANÉS FIGÉS DE L'AIDE AUX JURYS (étape B7b-3)
+// ============================================================
+// « La liste de la veille de la délibération », figée une fois pour toutes : le contenu (donnees) est la liste COMPLÈTE de la
+// classe, telle que le serveur l'a calculée à ce moment-là, avec ses seuils et son taux de change. Un instantané ne se
+// modifie et ne se supprime JAMAIS (déclencheur dans la base) : on en crée un autre.
+
+model InstantaneJury {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institutId    Int       @map("institut_id")
+  anneeId       Int       @map("annee_id")
+  classeId      Int       @map("classe_id")
+  libelle       String    @db.VarChar(150)
+  dateReference DateTime? @map("date_reference") @db.Date // la situation est arrêtée à la fin de ce jour ; vide = au moment du figeage
+  figeLe        DateTime  @default(now()) @map("fige_le") @db.Timestamptz(3)
+  figePar       String?   @map("fige_par") @db.Uuid
+  effectif      Int
+  enOrdre       Int       @map("en_ordre") // pour la liste des instantanés, sans relire le contenu
+  tauxPaiement  Decimal   @map("taux_paiement") @db.Decimal(5, 1)
+  donnees       Json
+
+  institut Institut      @relation(fields: [institutId], references: [id])
+  annee    AnneeScolaire @relation(fields: [anneeId], references: [id])
+  classe   Classe        @relation(fields: [classeId], references: [id])
+  auteur   Utilisateur?  @relation(fields: [figePar], references: [id])
+
+  @@unique([institutId, anneeId, classeId, libelle])
+  @@index([institutId, anneeId, classeId, figeLe])
+  @@map("instantanes_jury")
+}
