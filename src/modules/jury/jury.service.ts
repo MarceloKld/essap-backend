@@ -16,6 +16,7 @@ import {
   type ResultatJury, type Seuils,
 } from './calculs-jury.js';
 import type { AffichageJuryDto, ListeJuryDto, ParametresJuryDto, StatistiquesJuryDto } from './dto/jury.dto.js';
+import type { AffichageJury, LigneListe, ListeJury } from './types-jury.js';
 
 const CLE_SEUILS = 'jury.seuils';
 const texteJour = (d: Date): string => d.toISOString().slice(0, 10);
@@ -88,16 +89,16 @@ export class JuryService {
   }
 
   // =====================================================================
-  //  LA LISTE (une classe, une année)
+  //  LA LISTE (une classe, une année) : COMPLÈTE pour les exports, paginée pour l'écran
   // =====================================================================
-  async liste(institutId: number, q: ListeJuryDto) {
+  async listeComplete(institutId: number, q: ListeJuryDto): Promise<ListeJury> {
     const ctx = await this.contexte(institutId, q.anneeId, q.dateReference);
     const classe = await this.classe(institutId, q.classeCode, q.filiereCode);
     const base = await this.lignes(institutId, ctx, classe.id, q.sexe);
     // Les statistiques portent sur TOUTE la classe (au sexe demandé près), avant le filtre de statut : les pourcentages ont ainsi un sens
     const statistiques = statistiquesClasse(base.map((l) => ({ resultat: l.resultat, detteAncienne: l.detteAncienne.length > 0 })));
 
-    const recherche = q.q ? q.q.toLowerCase() : null;
+    const recherche = q.q ? q.q.trim().toLowerCase() : '';
     const retenues = base.filter((l) => {
       if (q.statut && !l.resultat.statuts[q.statut]) return false;
       if (q.pourcentageMin !== undefined && l.resultat.pourcentage < q.pourcentageMin) return false;
@@ -128,15 +129,20 @@ export class JuryService {
       filtre: {
         statut: q.statut ?? null, libelleStatut: q.statut ? libelleStatut(q.statut, ctx.seuils) : null,
         pourcentageMin: q.pourcentageMin ?? null, pourcentageMax: q.pourcentageMax ?? null,
-        sexe: q.sexe ?? null, detteAncienne: q.detteAncienne ?? null,
+        sexe: q.sexe ?? null, detteAncienne: q.detteAncienne ?? null, recherche: recherche ? q.q ?? null : null,
       },
       seuils: ctx.seuils,
       taux: ctx.taux !== null ? ctx.taux.toFixed(6) : null,
       fcNonConverti: base.some((l) => l.resultat.fcNonConverti),
-      ...reponsePaginee(retenues.slice((q.page - 1) * q.limite, q.page * q.limite).map((l) => this.presenter(l, ctx)), retenues.length, q.page, q.limite),
+      donnees: retenues.map((l) => this.presenter(l, ctx)),
       totaux: { etudiants: retenues.length, totalDu: f.du, totalPaye: f.paye, reste: f.reste, pourcentage: f.pourcentage },
       statistiques,
     };
+  }
+
+  async liste(institutId: number, q: ListeJuryDto) {
+    const { donnees, ...reste } = await this.listeComplete(institutId, q);
+    return { ...reste, ...reponsePaginee(donnees.slice((q.page - 1) * q.limite, q.page * q.limite), donnees.length, q.page, q.limite) };
   }
 
   // =====================================================================
@@ -173,7 +179,7 @@ export class JuryService {
   // =====================================================================
   //  LA LISTE D'AFFICHAGE : en ordre / non en ordre, SANS AUCUN MONTANT
   // =====================================================================
-  async affichage(institutId: number, q: AffichageJuryDto) {
+  async affichage(institutId: number, q: AffichageJuryDto): Promise<AffichageJury> {
     const ctx = await this.contexte(institutId, q.anneeId, q.dateReference);
     const classe = await this.classe(institutId, q.classeCode, q.filiereCode);
     const lignes = await this.lignes(institutId, ctx, classe.id, q.sexe);
@@ -262,7 +268,7 @@ export class JuryService {
       }));
   }
 
-  private presenter(l: LigneJury, ctx: ContexteJury) {
+  private presenter(l: LigneJury, ctx: ContexteJury): LigneListe {
     const r = l.resultat;
     const usd = l.detteAncienne.reduce((s, a) => s + a.resteUsd, 0);
     const fc = l.detteAncienne.reduce((s, a) => s + a.resteFc, 0);

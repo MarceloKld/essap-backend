@@ -1,0 +1,1554 @@
+{
+  "info": {
+    "name": "ESSAP - Tests B7b-2 (exports Excel, Word, PDF et journal des exports)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "type": "string",
+        "key": "token",
+        "value": "{{accessToken}}"
+      }
+    ]
+  },
+  "event": [
+    {
+      "script": {
+        "exec": [
+          "// À coller dans : collection > Scripts > Pre-request",
+          "// Avant CHAQUE requête : rafraîchit le jeton d'accès s'il est expiré (ou proche de l'être).",
+          "var sansJeton = ['/auth/connexion', '/auth/connexion-etudiant', '/auth/rafraichir', '/auth/deconnexion', '/sante'];",
+          "var chemin = pm.request.url.getPath();",
+          "var ignorer = sansJeton.some(function (c) { return chemin.endsWith(c); }) || chemin.indexOf('/public/') !== -1;",
+          "var expire = Number(pm.environment.get('accessExpireAt') || 0);",
+          "",
+          "if (!ignorer && Date.now() > expire - 30000) {",
+          "  pm.sendRequest({ url: pm.environment.get('baseUrl') + '/api/v1/auth/rafraichir', method: 'POST' }, function (err, res) {",
+          "    if (!err && res.code === 200) {",
+          "      var j = res.json();",
+          "      pm.environment.set('accessToken', j.jetonAcces);",
+          "      pm.environment.set('accessExpireAt', String(Date.now() + j.expireDansSecondes * 1000));",
+          "    }",
+          "  });",
+          "}"
+        ],
+        "type": "text/javascript"
+      },
+      "listen": "prerequest"
+    },
+    {
+      "script": {
+        "exec": [
+          "// À coller dans : collection > Scripts > Post-response",
+          "// Après CHAQUE requête : si la réponse contient un jeton d'accès, on le range dans l'environnement.",
+          "if (pm.response.code === 200) {",
+          "  try {",
+          "    var j = pm.response.json();",
+          "    if (j && j.jetonAcces) {",
+          "      pm.environment.set('accessToken', j.jetonAcces);",
+          "      pm.environment.set('accessExpireAt', String(Date.now() + j.expireDansSecondes * 1000));",
+          "    }",
+          "  } catch (e) { /* la réponse n'est pas du JSON : on ignore */ }",
+          "}"
+        ],
+        "type": "text/javascript"
+      },
+      "listen": "test"
+    }
+  ],
+  "item": [
+    {
+      "name": "A. Preparation",
+      "item": [
+        {
+          "name": "01 - Connexion sgac.demo",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var kin = new Date(Date.now() + 3600000);",
+                  "pm.environment.set('hier', new Date(kin.getTime() - 86400000).toISOString().slice(0, 10));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('sgacToken', j.jetonAcces); pm.environment.set('sgacExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"identifiant\": \"sgac.demo\",\r\n  \"motDePasse\": \"Essap@Dev2026\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "02 - Connexion dg.demo",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('dgToken', j.jetonAcces); pm.environment.set('dgExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"identifiant\": \"dg.demo\",\r\n  \"motDePasse\": \"Essap@Dev2026\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "03 - Identifiant de lInstitut DEMO-LOCAL",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('institutDemoId', String(j.donnees[0].id)); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/instituts?q=DEMO-LOCAL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "instituts"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "DEMO-LOCAL"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "04 - Identifiant de lInstitut DEMO-B",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('institutBId', String(j.donnees[0].id)); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/instituts?q=DEMO-B",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "instituts"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "DEMO-B"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "05 - Lannee scolaire active",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('anneeId', String(j.periode.anneeScolaire.id)); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Institut-Id",
+                "value": "{{institutDemoId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rapports/annuel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rapports",
+                "annuel"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "B. Les exports",
+      "item": [
+        {
+          "name": "06 - Excel : DM250902, statut AUCUN",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('sgacToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('sgacExpire'));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Un fichier Excel (archive PK), de taille plausible', function () { pm.expect(pm.response.headers.get('Content-Type')).to.include('spreadsheetml'); pm.expect(pm.response.text().slice(0, 2)).to.eql('PK'); pm.expect(pm.response.size().body).to.be.above(4000); });",
+                  "pm.test('Telechargement, nom liste-jury-L2-..., jamais en cache', function () { var cd = pm.response.headers.get('Content-Disposition') || ''; pm.expect(cd).to.include('attachment'); pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'); pm.expect(cd).to.include('liste-jury-L2-'); pm.expect(cd).to.include('.xlsx'); });",
+                  "var m = /filename=([^;]+)/.exec(pm.response.headers.get('Content-Disposition') || ''); if (m) { pm.environment.set('fichierExcel', m[1].split(String.fromCharCode(34)).join('')); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste/excel?anneeId={{anneeId}}&classeCode=L2&q=DM250902&statut=AUCUN",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste",
+                "excel"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L2"
+                },
+                {
+                  "key": "q",
+                  "value": "DM250902"
+                },
+                {
+                  "key": "statut",
+                  "value": "AUCUN"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "07 - Word : meme filtre",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Un fichier Word (archive PK), de taille plausible', function () { pm.expect(pm.response.headers.get('Content-Type')).to.include('wordprocessingml'); pm.expect(pm.response.text().slice(0, 2)).to.eql('PK'); pm.expect(pm.response.size().body).to.be.above(4000); });",
+                  "pm.test('Nom liste-jury-L2-....docx', function () { var cd = pm.response.headers.get('Content-Disposition') || ''; pm.expect(cd).to.include('attachment'); pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'); pm.expect(cd).to.include('liste-jury-L2-'); pm.expect(cd).to.include('.docx'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste/word?anneeId={{anneeId}}&classeCode=L2&q=DM250902&statut=AUCUN",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste",
+                "word"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L2"
+                },
+                {
+                  "key": "q",
+                  "value": "DM250902"
+                },
+                {
+                  "key": "statut",
+                  "value": "AUCUN"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "08 - PDF : meme filtre",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Un PDF de taille plausible', function () { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'); pm.expect(pm.response.text().slice(0, 4)).to.eql('%PDF'); pm.expect(pm.response.size().body).to.be.above(1500); });",
+                  "pm.test('Nom liste-jury-L2-....pdf', function () { var cd = pm.response.headers.get('Content-Disposition') || ''; pm.expect(cd).to.include('attachment'); pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'); pm.expect(cd).to.include('liste-jury-L2-'); pm.expect(cd).to.include('.pdf'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste/pdf?anneeId={{anneeId}}&classeCode=L2&q=DM250902&statut=AUCUN",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste",
+                "pdf"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L2"
+                },
+                {
+                  "key": "q",
+                  "value": "DM250902"
+                },
+                {
+                  "key": "statut",
+                  "value": "AUCUN"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "09 - La liste daffichage en PDF (L1, en ordre / non en ordre)",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Un PDF de taille plausible', function () { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'); pm.expect(pm.response.text().slice(0, 4)).to.eql('%PDF'); pm.expect(pm.response.size().body).to.be.above(1500); });",
+                  "pm.test('Nom affichage-L1-...', function () { var cd = pm.response.headers.get('Content-Disposition') || ''; pm.expect(cd).to.include('attachment'); pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'); pm.expect(cd).to.include('affichage-L1-'); pm.expect(cd).to.include('.pdf'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/affichage/pdf?anneeId={{anneeId}}&classeCode=L1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "affichage",
+                "pdf"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "10 - Excel de la veille, avec dette ancienne : la date figure dans le nom du fichier",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Un fichier Excel', function () { pm.expect(pm.response.text().slice(0, 2)).to.eql('PK'); pm.expect(pm.response.size().body).to.be.above(4000); });",
+                  "pm.test('Le nom indique la date de la situation', function () { pm.expect(pm.response.headers.get('Content-Disposition')).to.include('-au-' + pm.environment.get('hier')); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste/excel?anneeId={{anneeId}}&classeCode=L2&q=DM250902&detteAncienne=true&dateReference={{hier}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste",
+                "excel"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L2"
+                },
+                {
+                  "key": "q",
+                  "value": "DM250902"
+                },
+                {
+                  "key": "detteAncienne",
+                  "value": "true"
+                },
+                {
+                  "key": "dateReference",
+                  "value": "{{hier}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "11 - PDF de toute la classe L1 (sexe F)",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Un PDF de taille plausible', function () { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'); pm.expect(pm.response.text().slice(0, 4)).to.eql('%PDF'); pm.expect(pm.response.size().body).to.be.above(1500); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste/pdf?anneeId={{anneeId}}&classeCode=L1&sexe=F",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste",
+                "pdf"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                },
+                {
+                  "key": "sexe",
+                  "value": "F"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "C. Refus",
+      "item": [
+        {
+          "name": "12 - Excel sans classe = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste/excel?anneeId={{anneeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste",
+                "excel"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "13 - Word avec une classe inconnue = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste/word?anneeId={{anneeId}}&classeCode=Z9",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste",
+                "word"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "Z9"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "14 - PDF avec une date dans le futur = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste/pdf?anneeId={{anneeId}}&classeCode=L1&dateReference=2099-01-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste",
+                "pdf"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                },
+                {
+                  "key": "dateReference",
+                  "value": "2099-01-01"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "15 - Excel pour une annee inconnue = 404",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste/excel?anneeId=999999&classeCode=L1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste",
+                "excel"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "999999"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "16 - Affichage sans classe = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/affichage/pdf?anneeId={{anneeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "affichage",
+                "pdf"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "17 - Statut inconnu = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste/pdf?anneeId={{anneeId}}&classeCode=L1&statut=VOL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste",
+                "pdf"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                },
+                {
+                  "key": "statut",
+                  "value": "VOL"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "D. Roles",
+      "item": [
+        {
+          "name": "18 - Connexion budget.demo",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('budgetToken', j.jetonAcces); pm.environment.set('budgetExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"identifiant\": \"budget.demo\",\r\n  \"motDePasse\": \"Essap@Dev2026\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "19 - Le Budget ne telecharge PAS la liste = 403",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste/excel?anneeId={{anneeId}}&classeCode=L1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste",
+                "excel"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "20 - Le Budget ne telecharge PAS laffichage = 403",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/affichage/pdf?anneeId={{anneeId}}&classeCode=L1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "affichage",
+                "pdf"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "21 - SANS jeton = 401",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 401', function () { pm.response.to.have.status(401); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste/excel?anneeId=1&classeCode=L1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste",
+                "excel"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "1"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "E. Journal des exports",
+      "item": [
+        {
+          "name": "22 - Le DG voit les six exports de cet essai, du plus recent au plus ancien",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('dgToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('dgExpire'));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Formats et types, dans lordre', function () { var s = j.donnees.slice(0, 6); pm.expect(s.length).to.eql(6); pm.expect(s.map(function (e) { return e.format; })).to.eql(['pdf', 'xlsx', 'pdf', 'pdf', 'docx', 'xlsx']); pm.expect(s.map(function (e) { return e.type; })).to.eql(['LISTE', 'LISTE', 'AFFICHAGE', 'LISTE', 'LISTE', 'LISTE']); });",
+                  "pm.test('QUI et QUAND : sgac.demo, dans les 10 dernieres minutes, avec son adresse', function () { var s = j.donnees.slice(0, 6); pm.expect(s.every(function (e) { return e.utilisateur && e.utilisateur.nomUtilisateur === 'sgac.demo' && Date.now() - Date.parse(e.creeLe) < 600000 && typeof e.adresseIp === 'string'; })).to.eql(true); });",
+                  "pm.test('QUEL FILTRE : la liste de la veille avec dette ancienne', function () { var e = j.donnees[1]; pm.expect(e.classe).to.eql('L2'); pm.expect(e.dateReference).to.eql(pm.environment.get('hier')); pm.expect(e.filtre.detteAncienne).to.eql(true); pm.expect(e.filtre.recherche).to.eql('DM250902'); pm.expect(e.lignes).to.eql(1); });",
+                  "pm.test('QUEL FILTRE : le Word du statut AUCUN', function () { var e = j.donnees[4]; pm.expect(e.classe).to.eql('L2'); pm.expect(e.filtre.statut).to.eql('AUCUN'); pm.expect(e.lignes).to.eql(1); pm.expect(e.annee).to.be.a('string'); });",
+                  "pm.test('QUEL FILTRE : le PDF de la classe L1, sexe F', function () { var e = j.donnees[0]; pm.expect(e.classe).to.eql('L1'); pm.expect(e.filtre.sexe).to.eql('F'); });",
+                  "pm.test('La liste daffichage est tracee aussi, avec son effectif', function () { var e = j.donnees[2]; pm.expect(e.type).to.eql('AFFICHAGE'); pm.expect(e.classe).to.eql('L1'); pm.expect(e.lignes).to.be.a('number'); });",
+                  "pm.test('Le nom du fichier est garde', function () { pm.expect(j.donnees[5].fichier).to.eql(pm.environment.get('fichierExcel')); pm.expect(j.donnees[5].id).to.be.a('string'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Institut-Id",
+                "value": "{{institutDemoId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/exports?limite=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "exports"
+              ],
+              "query": [
+                {
+                  "key": "limite",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "23 - Filtre : seulement les Word",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Tous des docx, au moins un', function () { pm.expect(j.donnees.length).to.be.at.least(1); pm.expect(j.donnees.every(function (e) { return e.format === 'docx'; })).to.eql(true); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Institut-Id",
+                "value": "{{institutDemoId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/exports?format=docx&limite=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "exports"
+              ],
+              "query": [
+                {
+                  "key": "format",
+                  "value": "docx"
+                },
+                {
+                  "key": "limite",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "24 - Pagination",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Deux lignes au plus, au moins 6 exports au total', function () { pm.expect(j.donnees.length).to.be.at.most(2); pm.expect(j.pagination.total).to.be.at.least(6); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Institut-Id",
+                "value": "{{institutDemoId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/exports?limite=2&page=2",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "exports"
+              ],
+              "query": [
+                {
+                  "key": "limite",
+                  "value": "2"
+                },
+                {
+                  "key": "page",
+                  "value": "2"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "25 - Format inconnu = 400",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Institut-Id",
+                "value": "{{institutDemoId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/exports?format=exe",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "exports"
+              ],
+              "query": [
+                {
+                  "key": "format",
+                  "value": "exe"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "26 - Un refus ne laisse AUCUNE trace dexport",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Le plus recent est toujours le PDF de L1 (les refus nont rien ecrit)', function () { pm.expect(j.donnees[0].format).to.eql('pdf'); pm.expect(j.donnees[0].classe).to.eql('L1'); pm.expect(j.donnees[0].filtre.sexe).to.eql('F'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Institut-Id",
+                "value": "{{institutDemoId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/exports?limite=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "exports"
+              ],
+              "query": [
+                {
+                  "key": "limite",
+                  "value": "1"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "27 - Le SGAC ne voit PAS le journal = 403",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('sgacToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('sgacExpire'));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/exports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "exports"
+              ]
+            }
+          }
+        },
+        {
+          "name": "28 - Le Budget ne voit PAS le journal = 403",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('budgetToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('budgetExpire'));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/exports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "exports"
+              ]
+            }
+          }
+        },
+        {
+          "name": "29 - SANS jeton = 401",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 401', function () { pm.response.to.have.status(401); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/exports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "exports"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "F. Isolation",
+      "item": [
+        {
+          "name": "30 - Le journal de DEMO-B ne contient pas les exports de DEMO-LOCAL",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('dgToken'));",
+                  "pm.environment.set('accessExpireAt', pm.environment.get('dgExpire'));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Aucun fichier de DEMO-LOCAL', function () { pm.expect(j.donnees.every(function (e) { return e.fichier !== pm.environment.get('fichierExcel'); })).to.eql(true); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Institut-Id",
+                "value": "{{institutBId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/exports?limite=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "exports"
+              ],
+              "query": [
+                {
+                  "key": "limite",
+                  "value": "50"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "31 - Connexion sgac.demob",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('demobToken', j.jetonAcces); pm.environment.set('demobExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"identifiant\": \"sgac.demob\",\r\n  \"motDePasse\": \"Essap@Dev2026\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "32 - Un autre institut ne telecharge pas lannee de DEMO-LOCAL = 404",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/jury/liste/excel?anneeId={{anneeId}}&classeCode=L1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jury",
+                "liste",
+                "excel"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                },
+                {
+                  "key": "classeCode",
+                  "value": "L1"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
