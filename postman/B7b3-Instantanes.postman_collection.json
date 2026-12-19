@@ -7,16 +7,16 @@
     "type": "bearer",
     "bearer": [
       {
-        "value": "{{accessToken}}",
         "type": "string",
-        "key": "token"
+        "key": "token",
+        "value": "{{accessToken}}"
       }
     ]
   },
   "event": [
     {
+      "listen": "prerequest",
       "script": {
-        "type": "text/javascript",
         "exec": [
           "// À coller dans : collection > Scripts > Pre-request",
           "// Avant CHAQUE requête : rafraîchit le jeton d'accès s'il est expiré (ou proche de l'être).",
@@ -34,13 +34,13 @@
           "    }",
           "  });",
           "}"
-        ]
-      },
-      "listen": "prerequest"
+        ],
+        "type": "text/javascript"
+      }
     },
     {
+      "listen": "test",
       "script": {
-        "type": "text/javascript",
         "exec": [
           "// À coller dans : collection > Scripts > Post-response",
           "// Après CHAQUE requête : si la réponse contient un jeton d'accès, on le range dans l'environnement.",
@@ -53,9 +53,9 @@
           "    }",
           "  } catch (e) { /* la réponse n'est pas du JSON : on ignore */ }",
           "}"
-        ]
-      },
-      "listen": "test"
+        ],
+        "type": "text/javascript"
+      }
     }
   ],
   "item": [
@@ -66,8 +66,8 @@
           "name": "01 - Connexion sgac.demo",
           "event": [
             {
+              "listen": "prerequest",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var s = String(Date.now()).slice(-8);",
                   "pm.environment.set('suffixe', s);",
@@ -77,20 +77,20 @@
                   "var kin = new Date(Date.now() + 3600000);",
                   "pm.environment.set('hier', new Date(kin.getTime() - 86400000).toISOString().slice(0, 10));",
                   "pm.environment.set('demain', new Date(kin.getTime() + 86400000).toISOString().slice(0, 10));"
-                ]
-              },
-              "listen": "prerequest"
+                ],
+                "type": "text/javascript"
+              }
             },
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
                   "if (j) { pm.environment.set('sgacToken', j.jetonAcces); pm.environment.set('sgacExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -115,7 +115,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"identifiant\": \"sgac.demo\",\r\n  \"motDePasse\": \"Essap@Dev2026\"\r\n}",
+              "raw": "{\r\n  \"motDePasse\": \"Essap@Dev2026\",\r\n  \"identifiant\": \"sgac.demo\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -131,15 +131,15 @@
           "name": "02 - Connexion dg.demo",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
                   "if (j) { pm.environment.set('dgToken', j.jetonAcces); pm.environment.set('dgExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -164,7 +164,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"identifiant\": \"dg.demo\",\r\n  \"motDePasse\": \"Essap@Dev2026\"\r\n}",
+              "raw": "{\r\n  \"motDePasse\": \"Essap@Dev2026\",\r\n  \"identifiant\": \"dg.demo\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -180,15 +180,15 @@
           "name": "03 - Identifiant de lInstitut DEMO-LOCAL",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
                   "if (j) { pm.environment.set('institutDemoId', String(j.donnees[0].id)); }"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -217,15 +217,15 @@
           "name": "04 - Lannee scolaire active",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
                   "if (j) { pm.environment.set('anneeId', String(j.periode.anneeScolaire.id)); }"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -251,202 +251,18 @@
           }
         },
         {
-          "name": "13 - Connexion budget.demo",
-          "event": [
-            {
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
-                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
-                  "if (j) { pm.environment.set('budgetToken', j.jetonAcces); pm.environment.set('budgetExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
-                ]
-              },
-              "listen": "test"
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "value": "application/json",
-                "key": "Content-Type"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/auth/connexion",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "auth",
-                "connexion"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\r\n  \"identifiant\": \"budget.demo\",\r\n  \"motDePasse\": \"Essap@Dev2026\"\r\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "auth": {
-              "type": "noauth"
-            }
-          }
-        },
-        {
-          "name": "14 - Fixer le taux a 2900",
-          "event": [
-            {
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
-                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });"
-                ]
-              },
-              "listen": "test"
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "value": "application/json",
-                "key": "Content-Type"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/taux-change",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "taux-change"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\r\n  \"taux\": 2900,\r\n  \"confirmer\": true\r\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "15 - Guichet : identifiants des frais",
-          "event": [
-            {
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
-                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
-                  "if (j) { var f = j.frais; pm.environment.set('fraisInscId', f.filter(function (x) { return x.categorie === 'INSCRIPTION'; })[0].fraisId); pm.environment.set('fraisMinervalId', f.filter(function (x) { return x.categorie === 'MINERVAL'; })[0].fraisId); }"
-                ]
-              },
-              "listen": "test"
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/paiements/guichet?matricule={{matriculeA}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "paiements",
-                "guichet"
-              ],
-              "query": [
-                {
-                  "value": "{{matriculeA}}",
-                  "key": "matricule"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "name": "16 - A : inscription 50 USD",
-          "event": [
-            {
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
-                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });"
-                ]
-              },
-              "listen": "test"
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "value": "application/json",
-                "key": "Content-Type"
-              },
-              {
-                "value": "fa1-{{suffixe}}",
-                "key": "Idempotency-Key"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/paiements",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "paiements"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\r\n  \"mode\": \"ESPECES\",\r\n  \"matricule\": \"{{matriculeA}}\",\r\n  \"fraisId\": \"{{fraisInscId}}\",\r\n  \"montant\": 50,\r\n  \"devise\": \"USD\"\r\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        }
-      ]
-    },
-    {
-      "name": "Preparation",
-      "item": [
-        {
           "name": "5 - Question anti-robot (A)",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
                   "if (j) { var m = /(\\d+)\\s*\\+\\s*(\\d+)/.exec(j.question); pm.environment.set('captchaJeton', j.jeton); pm.environment.set('captchaReponse', String(Number(m[1]) + Number(m[2]))); }"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -475,23 +291,23 @@
           "name": "6 - Demande dinscription de A",
           "event": [
             {
+              "listen": "prerequest",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "setTimeout(function () {}, 3000);"
-                ]
-              },
-              "listen": "prerequest"
+                ],
+                "type": "text/javascript"
+              }
             },
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -517,7 +333,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"nom\": \"FigeA{{suffixe}}\",\r\n  \"postnom\": \"Postman\",\r\n  \"prenom\": \"B7b3\",\r\n  \"telephone\": \"{{telA}}\",\r\n  \"classeCode\": \"L1\",\r\n  \"etablissementOrigine\": \"Lycee Postman\",\r\n  \"lieuNaissance\": \"Kinshasa\",\r\n  \"contactUrgenceNom\": \"Parent Test\",\r\n  \"dernierDiplome\": \"Diplome detat\",\r\n  \"villePaysOrigine\": \"Kinshasa / RDC\",\r\n  \"contactUrgenceTelephone\": \"0899999999\",\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"nationalite\": \"Congolaise\",\r\n  \"adresse\": \"Gombe\",\r\n  \"captchaJeton\": \"{{captchaJeton}}\",\r\n  \"captchaReponse\": \"{{captchaReponse}}\",\r\n  \"etatCivil\": \"CELIBATAIRE\",\r\n  \"anneeObtention\": 2023,\r\n  \"sexe\": \"F\"\r\n}",
+              "raw": "{\r\n  \"captchaJeton\": \"{{captchaJeton}}\",\r\n  \"classeCode\": \"L1\",\r\n  \"contactUrgenceNom\": \"Parent Test\",\r\n  \"prenom\": \"B7b3\",\r\n  \"lieuNaissance\": \"Kinshasa\",\r\n  \"postnom\": \"Postman\",\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"contactUrgenceTelephone\": \"0899999999\",\r\n  \"captchaReponse\": \"{{captchaReponse}}\",\r\n  \"etablissementOrigine\": \"Lycee Postman\",\r\n  \"telephone\": \"{{telA}}\",\r\n  \"nationalite\": \"Congolaise\",\r\n  \"sexe\": \"F\",\r\n  \"etatCivil\": \"CELIBATAIRE\",\r\n  \"adresse\": \"Gombe\",\r\n  \"dernierDiplome\": \"Diplome detat\",\r\n  \"anneeObtention\": 2023,\r\n  \"nom\": \"FigeA{{suffixe}}\",\r\n  \"villePaysOrigine\": \"Kinshasa / RDC\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -533,25 +349,25 @@
           "name": "7 - Le SGAC retrouve la demande de A",
           "event": [
             {
+              "listen": "prerequest",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "pm.environment.set('accessToken', pm.environment.get('sgacToken'));",
-                  "pm.environment.set('accessExpireAt', pm.environment.get('sgacExpire'));"
-                ]
-              },
-              "listen": "prerequest"
+                  "pm.environment.set('accessExpireAt', String(Date.now() + 600000));"
+                ],
+                "type": "text/javascript"
+              }
             },
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
                   "if (j) { pm.environment.set('demandeId', j.donnees[0].id); }"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -584,15 +400,15 @@
           "name": "8 - Le SGAC finalise A",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
                   "if (j) { pm.environment.set('matriculeA', j.etudiant.matricule); }"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -631,15 +447,15 @@
           "name": "9 - Question anti-robot (B)",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
                   "if (j) { var m = /(\\d+)\\s*\\+\\s*(\\d+)/.exec(j.question); pm.environment.set('captchaJeton', j.jeton); pm.environment.set('captchaReponse', String(Number(m[1]) + Number(m[2]))); }"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -668,23 +484,23 @@
           "name": "10 - Demande dinscription de B",
           "event": [
             {
+              "listen": "prerequest",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "setTimeout(function () {}, 3000);"
-                ]
-              },
-              "listen": "prerequest"
+                ],
+                "type": "text/javascript"
+              }
             },
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -710,7 +526,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"nom\": \"FigeB{{suffixe}}\",\r\n  \"postnom\": \"Postman\",\r\n  \"prenom\": \"B7b3\",\r\n  \"telephone\": \"{{telB}}\",\r\n  \"classeCode\": \"L1\",\r\n  \"etablissementOrigine\": \"Lycee Postman\",\r\n  \"lieuNaissance\": \"Kinshasa\",\r\n  \"contactUrgenceNom\": \"Parent Test\",\r\n  \"dernierDiplome\": \"Diplome detat\",\r\n  \"villePaysOrigine\": \"Kinshasa / RDC\",\r\n  \"contactUrgenceTelephone\": \"0899999999\",\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"nationalite\": \"Congolaise\",\r\n  \"adresse\": \"Gombe\",\r\n  \"captchaJeton\": \"{{captchaJeton}}\",\r\n  \"captchaReponse\": \"{{captchaReponse}}\",\r\n  \"etatCivil\": \"CELIBATAIRE\",\r\n  \"anneeObtention\": 2023,\r\n  \"sexe\": \"F\"\r\n}",
+              "raw": "{\r\n  \"captchaJeton\": \"{{captchaJeton}}\",\r\n  \"classeCode\": \"L1\",\r\n  \"contactUrgenceNom\": \"Parent Test\",\r\n  \"prenom\": \"B7b3\",\r\n  \"lieuNaissance\": \"Kinshasa\",\r\n  \"postnom\": \"Postman\",\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"contactUrgenceTelephone\": \"0899999999\",\r\n  \"captchaReponse\": \"{{captchaReponse}}\",\r\n  \"etablissementOrigine\": \"Lycee Postman\",\r\n  \"telephone\": \"{{telB}}\",\r\n  \"nationalite\": \"Congolaise\",\r\n  \"sexe\": \"F\",\r\n  \"etatCivil\": \"CELIBATAIRE\",\r\n  \"adresse\": \"Gombe\",\r\n  \"dernierDiplome\": \"Diplome detat\",\r\n  \"anneeObtention\": 2023,\r\n  \"nom\": \"FigeB{{suffixe}}\",\r\n  \"villePaysOrigine\": \"Kinshasa / RDC\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -726,25 +542,25 @@
           "name": "11 - Le SGAC retrouve la demande de B",
           "event": [
             {
+              "listen": "prerequest",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "pm.environment.set('accessToken', pm.environment.get('sgacToken'));",
-                  "pm.environment.set('accessExpireAt', pm.environment.get('sgacExpire'));"
-                ]
-              },
-              "listen": "prerequest"
+                  "pm.environment.set('accessExpireAt', String(Date.now() + 600000));"
+                ],
+                "type": "text/javascript"
+              }
             },
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
                   "if (j) { pm.environment.set('demandeId', j.donnees[0].id); }"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -777,15 +593,15 @@
           "name": "12 - Le SGAC finalise B",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
                   "if (j) { pm.environment.set('matriculeB', j.etudiant.matricule); }"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -821,36 +637,48 @@
           }
         },
         {
-          "name": "23 - Question anti-robot (C)",
+          "name": "13 - Connexion budget.demo",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
-                  "if (j) { var m = /(\\d+)\\s*\\+\\s*(\\d+)/.exec(j.question); pm.environment.set('captchaJeton', j.jeton); pm.environment.set('captchaReponse', String(Number(m[1]) + Number(m[2]))); }"
-                ]
-              },
-              "listen": "test"
+                  "if (j) { pm.environment.set('budgetToken', j.jetonAcces); pm.environment.set('budgetExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
-            "method": "GET",
-            "header": [],
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL/captcha",
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
                 "v1",
-                "public",
-                "inscription",
-                "DEMO-LOCAL",
-                "captcha"
+                "auth",
+                "connexion"
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"motDePasse\": \"Essap@Dev2026\",\r\n  \"identifiant\": \"budget.demo\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "auth": {
               "type": "noauth"
@@ -858,26 +686,17 @@
           }
         },
         {
-          "name": "24 - Demande dinscription de C",
+          "name": "14 - Fixer le taux a 2900",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "setTimeout(function () {}, 3000);"
-                ]
-              },
-              "listen": "prerequest"
-            },
-            {
-              "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -889,96 +708,77 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL",
+              "raw": "{{baseUrl}}/api/v1/taux-change",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
                 "v1",
-                "public",
-                "inscription",
-                "DEMO-LOCAL"
+                "taux-change"
               ]
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"nom\": \"FigeC{{suffixe}}\",\r\n  \"postnom\": \"Postman\",\r\n  \"prenom\": \"B7b3\",\r\n  \"telephone\": \"{{telC}}\",\r\n  \"classeCode\": \"L1\",\r\n  \"etablissementOrigine\": \"Lycee Postman\",\r\n  \"lieuNaissance\": \"Kinshasa\",\r\n  \"contactUrgenceNom\": \"Parent Test\",\r\n  \"dernierDiplome\": \"Diplome detat\",\r\n  \"villePaysOrigine\": \"Kinshasa / RDC\",\r\n  \"contactUrgenceTelephone\": \"0899999999\",\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"nationalite\": \"Congolaise\",\r\n  \"adresse\": \"Gombe\",\r\n  \"captchaJeton\": \"{{captchaJeton}}\",\r\n  \"captchaReponse\": \"{{captchaReponse}}\",\r\n  \"etatCivil\": \"CELIBATAIRE\",\r\n  \"anneeObtention\": 2023,\r\n  \"sexe\": \"F\"\r\n}",
+              "raw": "{\r\n  \"confirmer\": true,\r\n  \"taux\": 2900\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
-            },
-            "auth": {
-              "type": "noauth"
             }
           }
         },
         {
-          "name": "25 - Le SGAC retrouve la demande de C",
+          "name": "15 - Guichet : identifiants des frais",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.environment.set('accessToken', pm.environment.get('sgacToken'));",
-                  "pm.environment.set('accessExpireAt', pm.environment.get('sgacExpire'));"
-                ]
-              },
-              "listen": "prerequest"
-            },
-            {
-              "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
-                  "if (j) { pm.environment.set('demandeId', j.donnees[0].id); }"
-                ]
-              },
-              "listen": "test"
+                  "if (j) { var f = j.frais; pm.environment.set('fraisInscId', f.filter(function (x) { return x.categorie === 'INSCRIPTION'; })[0].fraisId); pm.environment.set('fraisMinervalId', f.filter(function (x) { return x.categorie === 'MINERVAL'; })[0].fraisId); }"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/demandes-inscription?statut=EN_ATTENTE&q=FigeC{{suffixe}}",
+              "raw": "{{baseUrl}}/api/v1/paiements/guichet?matricule={{matriculeA}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
                 "v1",
-                "demandes-inscription"
+                "paiements",
+                "guichet"
               ],
               "query": [
                 {
-                  "value": "EN_ATTENTE",
-                  "key": "statut"
-                },
-                {
-                  "value": "FigeC{{suffixe}}",
-                  "key": "q"
+                  "value": "{{matriculeA}}",
+                  "key": "matricule"
                 }
               ]
             }
           }
         },
         {
-          "name": "26 - Le SGAC finalise C",
+          "name": "16 - A : inscription 50 USD",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
-                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
-                  "if (j) { pm.environment.set('matriculeC', j.etudiant.matricule); }"
-                ]
-              },
-              "listen": "test"
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -987,24 +787,26 @@
               {
                 "value": "application/json",
                 "key": "Content-Type"
+              },
+              {
+                "value": "fa1-{{suffixe}}",
+                "key": "Idempotency-Key"
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/demandes-inscription/{{demandeId}}/finaliser",
+              "raw": "{{baseUrl}}/api/v1/paiements",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
                 "v1",
-                "demandes-inscription",
-                "{{demandeId}}",
-                "finaliser"
+                "paiements"
               ]
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"faitA\": \"Kinshasa\",\r\n  \"piecesFournies\": [\r\n    \"DIPLOME\",\r\n    \"IDENTITE\"\r\n  ]\r\n}",
+              "raw": "{\r\n  \"matricule\": \"{{matriculeA}}\",\r\n  \"mode\": \"ESPECES\",\r\n  \"fraisId\": \"{{fraisInscId}}\",\r\n  \"montant\": 50,\r\n  \"devise\": \"USD\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1022,26 +824,26 @@
           "name": "17 - La liste en direct, avant de figer : la reference",
           "event": [
             {
+              "listen": "prerequest",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "pm.environment.set('accessToken', pm.environment.get('sgacToken'));",
-                  "pm.environment.set('accessExpireAt', pm.environment.get('sgacExpire'));"
-                ]
-              },
-              "listen": "prerequest"
+                  "pm.environment.set('accessExpireAt', String(Date.now() + 600000));"
+                ],
+                "type": "text/javascript"
+              }
             },
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
                   "pm.test('Deux etudiants, A a paye 50', function () { pm.expect(j.pagination.total).to.eql(2); var a = j.donnees.filter(function (d) { return d.matricule === pm.environment.get('matriculeA'); })[0]; pm.expect(a.totalPaye).to.eql('50.00'); });",
                   "var f = function (d) { return [d.matricule, d.nom, d.totalDu, d.totalPaye, d.reste, d.pourcentage, d.tranche, d.enOrdre, JSON.stringify(d.detteAncienne)]; }; pm.environment.set('liveAvant', JSON.stringify(j.donnees.map(f))); pm.environment.set('liveMeta', JSON.stringify({ totaux: j.totaux, statistiques: j.statistiques, seuils: j.seuils, taux: j.taux, fcNonConverti: j.fcNonConverti }));"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -1079,16 +881,16 @@
           "name": "18 - Figer la classe L1 : Veille",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });",
                   "pm.test('Un instantane avec son identifiant, son effectif et son auteur', function () { pm.expect(j.id).to.be.a('string'); pm.expect(j.libelle).to.eql('Veille ' + pm.environment.get('suffixe')); pm.expect(j.effectif).to.be.at.least(2); pm.expect(j.classe.code).to.eql('L1'); pm.expect(j.dateReference).to.eql(null); pm.expect(j.figePar.nomUtilisateur).to.eql('sgac.demo'); pm.expect(j.tauxPaiement).to.be.a('number'); pm.expect(j.enOrdre).to.be.a('number'); });",
                   "if (j) { pm.environment.set('instantaneId', String(j.id)); }"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -1113,7 +915,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"libelle\": \"Veille {{suffixe}}\",\r\n  \"anneeId\": \"{{anneeId}}\",\r\n  \"classeCode\": \"L1\"\r\n}",
+              "raw": "{\r\n  \"anneeId\": \"{{anneeId}}\",\r\n  \"classeCode\": \"L1\",\r\n  \"libelle\": \"Veille {{suffixe}}\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1126,15 +928,15 @@
           "name": "19 - Le meme nom pour la meme classe et la meme annee = 409",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 409', function () { pm.response.to.have.status(409); });",
                   "pm.test('Message : nom', function () { pm.expect(j.message).to.include('nom'); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -1159,7 +961,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"libelle\": \"Veille {{suffixe}}\",\r\n  \"anneeId\": \"{{anneeId}}\",\r\n  \"classeCode\": \"L1\"\r\n}",
+              "raw": "{\r\n  \"anneeId\": \"{{anneeId}}\",\r\n  \"classeCode\": \"L1\",\r\n  \"libelle\": \"Veille {{suffixe}}\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1172,16 +974,16 @@
           "name": "20 - Figer la situation de la VEILLE : Hier",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });",
                   "pm.test('La date de reference est gardee', function () { pm.expect(j.dateReference).to.eql(pm.environment.get('hier')); });",
                   "if (j) { pm.environment.set('instantaneHierId', String(j.id)); }"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -1206,7 +1008,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"libelle\": \"Hier {{suffixe}}\",\r\n  \"anneeId\": \"{{anneeId}}\",\r\n  \"dateReference\": \"{{hier}}\",\r\n  \"classeCode\": \"L1\"\r\n}",
+              "raw": "{\r\n  \"dateReference\": \"{{hier}}\",\r\n  \"anneeId\": \"{{anneeId}}\",\r\n  \"classeCode\": \"L1\",\r\n  \"libelle\": \"Hier {{suffixe}}\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1224,17 +1026,17 @@
           "name": "21 - Linstantane, relu tout de suite, est la liste de lepoque",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
                   "pm.test('Les lignes sont celles de la liste en direct dalors', function () { var f = function (d) { return [d.matricule, d.nom, d.totalDu, d.totalPaye, d.reste, d.pourcentage, d.tranche, d.enOrdre, JSON.stringify(d.detteAncienne)]; }; pm.expect(JSON.stringify(j.donnees.map(f))).to.eql(pm.environment.get('liveAvant')); });",
                   "pm.test('Totaux, statistiques, seuils et taux identiques', function () { var m = JSON.parse(pm.environment.get('liveMeta')); pm.expect(j.totaux).to.eql(m.totaux); pm.expect(j.statistiques).to.eql(m.statistiques); pm.expect(j.seuils).to.eql(m.seuils); pm.expect(j.taux).to.eql(m.taux); pm.expect(j.fcNonConverti).to.eql(m.fcNonConverti); });",
                   "pm.test('Les reperes de linstantane', function () { pm.expect(j.instantane.libelle).to.eql('Veille ' + pm.environment.get('suffixe')); pm.expect(j.instantane.figeLe).to.be.a('string'); pm.expect(j.instantane.figePar).to.be.a('string'); pm.expect(j.instantane.id).to.eql(pm.environment.get('instantaneId')); pm.expect(j.classe.code).to.eql('L1'); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -1265,24 +1067,24 @@
           "name": "22 - Le Budget encaisse 100 USD de minerval pour A",
           "event": [
             {
+              "listen": "prerequest",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "pm.environment.set('accessToken', pm.environment.get('budgetToken'));",
-                  "pm.environment.set('accessExpireAt', pm.environment.get('budgetExpire'));"
-                ]
-              },
-              "listen": "prerequest"
+                  "pm.environment.set('accessExpireAt', String(Date.now() + 600000));"
+                ],
+                "type": "text/javascript"
+              }
             },
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -1310,7 +1112,249 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"mode\": \"ESPECES\",\r\n  \"matricule\": \"{{matriculeA}}\",\r\n  \"fraisId\": \"{{fraisMinervalId}}\",\r\n  \"montant\": 100,\r\n  \"devise\": \"USD\"\r\n}",
+              "raw": "{\r\n  \"matricule\": \"{{matriculeA}}\",\r\n  \"mode\": \"ESPECES\",\r\n  \"fraisId\": \"{{fraisMinervalId}}\",\r\n  \"montant\": 100,\r\n  \"devise\": \"USD\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "22b - Connexion sgac.demo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('sgacToken', j.jetonAcces); pm.environment.set('sgacExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"motDePasse\": \"Essap@Dev2026\",\r\n  \"identifiant\": \"sgac.demo\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "23 - Question anti-robot (C)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { var m = /(\\d+)\\s*\\+\\s*(\\d+)/.exec(j.question); pm.environment.set('captchaJeton', j.jeton); pm.environment.set('captchaReponse', String(Number(m[1]) + Number(m[2]))); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL/captcha",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL",
+                "captcha"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "24 - Demande dinscription de C",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "setTimeout(function () {}, 3000);"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"captchaJeton\": \"{{captchaJeton}}\",\r\n  \"classeCode\": \"L1\",\r\n  \"contactUrgenceNom\": \"Parent Test\",\r\n  \"prenom\": \"B7b3\",\r\n  \"lieuNaissance\": \"Kinshasa\",\r\n  \"postnom\": \"Postman\",\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"contactUrgenceTelephone\": \"0899999999\",\r\n  \"captchaReponse\": \"{{captchaReponse}}\",\r\n  \"etablissementOrigine\": \"Lycee Postman\",\r\n  \"telephone\": \"{{telC}}\",\r\n  \"nationalite\": \"Congolaise\",\r\n  \"sexe\": \"F\",\r\n  \"etatCivil\": \"CELIBATAIRE\",\r\n  \"adresse\": \"Gombe\",\r\n  \"dernierDiplome\": \"Diplome detat\",\r\n  \"anneeObtention\": 2023,\r\n  \"nom\": \"FigeC{{suffixe}}\",\r\n  \"villePaysOrigine\": \"Kinshasa / RDC\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "25 - Le SGAC retrouve la demande de C",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('sgacToken'));",
+                  "pm.environment.set('accessExpireAt', String(Date.now() + 600000));"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('demandeId', j.donnees[0].id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription?statut=EN_ATTENTE&q=FigeC{{suffixe}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription"
+              ],
+              "query": [
+                {
+                  "value": "EN_ATTENTE",
+                  "key": "statut"
+                },
+                {
+                  "value": "FigeC{{suffixe}}",
+                  "key": "q"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "26 - Le SGAC finalise C",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('matriculeC', j.etudiant.matricule); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription/{{demandeId}}/finaliser",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription",
+                "{{demandeId}}",
+                "finaliser"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"faitA\": \"Kinshasa\",\r\n  \"piecesFournies\": [\r\n    \"DIPLOME\",\r\n    \"IDENTITE\"\r\n  ]\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1323,15 +1367,15 @@
           "name": "27 - La liste en direct a change : A a paye 150, et C est arrive",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
                   "pm.test('Trois etudiants, A a paye 150', function () { pm.expect(j.pagination.total).to.eql(3); var a = j.donnees.filter(function (d) { return d.matricule === pm.environment.get('matriculeA'); })[0]; pm.expect(a.totalPaye).to.eql('150.00'); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -1369,16 +1413,16 @@
           "name": "28 - LINSTANTANE na PAS bouge : A a toujours paye 50, et C nexiste pas",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
                   "pm.test('Exactement la liste de lepoque', function () { var f = function (d) { return [d.matricule, d.nom, d.totalDu, d.totalPaye, d.reste, d.pourcentage, d.tranche, d.enOrdre, JSON.stringify(d.detteAncienne)]; }; pm.expect(JSON.stringify(j.donnees.map(f))).to.eql(pm.environment.get('liveAvant')); });",
                   "pm.test('Deux etudiants, A a 50.00, C absent', function () { pm.expect(j.pagination.total).to.eql(2); var a = j.donnees.filter(function (d) { return d.matricule === pm.environment.get('matriculeA'); })[0]; pm.expect(a.totalPaye).to.eql('50.00'); pm.expect(j.donnees.map(function (d) { return d.matricule; })).to.not.include(pm.environment.get('matriculeC')); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -1409,15 +1453,15 @@
           "name": "29 - Linstantane de la veille : personne navait encore paye",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
                   "pm.test('Situation de la veille : 0 paye pour tous', function () { pm.expect(j.dateReference).to.eql(pm.environment.get('hier')); pm.expect(j.pagination.total).to.eql(2); pm.expect(j.donnees.every(function (d) { return d.totalPaye === '0.00' && d.tranche === 'AUCUN_PAIEMENT' && d.pourcentage === 0; })).to.eql(true); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -1453,15 +1497,15 @@
           "name": "30 - Statut AUCUN : B seulement (A a paye 50)",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
                   "pm.test('Seulement B', function () { pm.expect(j.donnees.map(function (d) { return d.matricule; })).to.eql([pm.environment.get('matriculeB')]); pm.expect(j.filtre.libelleStatut).to.eql('Aucun paiement'); pm.expect(j.totaux.totalPaye).to.eql('0.00'); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -1496,15 +1540,15 @@
           "name": "31 - Statut MOINS_BAS : A (14 %) et B (0 %)",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
                   "pm.test('Les deux', function () { pm.expect(j.pagination.total).to.eql(2); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -1539,15 +1583,15 @@
           "name": "32 - Statut AU_MOINS_BAS : personne",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
                   "pm.test('Aucun', function () { pm.expect(j.pagination.total).to.eql(0); pm.expect(j.totaux.etudiants).to.eql(0); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -1582,15 +1626,15 @@
           "name": "33 - Sexe M : aucun",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
                   "pm.test('Aucun', function () { pm.expect(j.pagination.total).to.eql(0); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -1625,15 +1669,15 @@
           "name": "34 - Sexe F : les deux",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
                   "pm.test('Deux', function () { pm.expect(j.pagination.total).to.eql(2); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -1668,15 +1712,15 @@
           "name": "35 - Tri par pourcentage : B (0 %) puis A",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
                   "pm.test('B puis A', function () { pm.expect(j.donnees[0].matricule).to.eql(pm.environment.get('matriculeB')); pm.expect(j.donnees[1].matricule).to.eql(pm.environment.get('matriculeA')); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -1711,15 +1755,15 @@
           "name": "36 - Pagination : une ligne par page, total 2",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
                   "pm.test('Une ligne, total 2, les totaux couvrent la selection', function () { pm.expect(j.donnees.length).to.eql(1); pm.expect(j.pagination.total).to.eql(2); pm.expect(j.totaux.etudiants).to.eql(2); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -1758,15 +1802,15 @@
           "name": "37 - Dette ancienne : aucun (ils sont nouveaux)",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
                   "pm.test('Aucun', function () { pm.expect(j.pagination.total).to.eql(0); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -1801,14 +1845,14 @@
           "name": "38 - Statut inconnu = 400",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -1839,16 +1883,16 @@
           "name": "39 - La liste daffichage figee : sans aucun montant",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
                   "pm.test('A et B ne sont pas en ordre, C est absent', function () { var m = j.nonEnOrdre.map(function (x) { return x.matricule; }); pm.expect(m).to.include(pm.environment.get('matriculeA')); pm.expect(m).to.include(pm.environment.get('matriculeB')); pm.expect(m.concat(j.enOrdre.map(function (x) { return x.matricule; }))).to.not.include(pm.environment.get('matriculeC')); });",
                   "pm.test('Les effectifs retombent, le titre rappelle linstantane, aucun montant', function () { pm.expect(j.effectifs.total).to.eql(j.enOrdre.length + j.nonEnOrdre.length); pm.expect(j.titre).to.include('instantané'); pm.expect(j.titre).to.include('Veille'); var t = JSON.stringify(j); pm.expect(t).to.not.include('totalDu'); pm.expect(t).to.not.include('totalPaye'); pm.expect(j.enOrdre.concat(j.nonEnOrdre).every(function (x) { return Object.keys(x).sort().join() === 'matricule,nom'; })).to.eql(true); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -1879,16 +1923,16 @@
           "name": "40 - Les instantanes de L1 de cet essai, du plus recent au plus ancien",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
                   "pm.test('Deux, Hier (cree apres) en premier', function () { pm.expect(j.pagination.total).to.eql(2); pm.expect(j.donnees[0].libelle).to.eql('Hier ' + pm.environment.get('suffixe')); pm.expect(j.donnees[1].libelle).to.eql('Veille ' + pm.environment.get('suffixe')); });",
                   "pm.test('Qui, quand, quelle classe, quelle date', function () { var h = j.donnees[0]; pm.expect(h.dateReference).to.eql(pm.environment.get('hier')); pm.expect(h.figePar.nomUtilisateur).to.eql('sgac.demo'); pm.expect(Date.now() - Date.parse(h.figeLe)).to.be.below(600000); pm.expect(h.annee.libelle).to.be.a('string'); pm.expect(h.classe.code).to.eql('L1'); pm.expect(j.donnees[1].dateReference).to.eql(null); pm.expect(h.effectif).to.be.at.least(2); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -1926,14 +1970,14 @@
           "name": "41 - Instantane inconnu = 404",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -1958,14 +2002,14 @@
           "name": "42 - Identifiant mal forme = 400",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -1990,14 +2034,14 @@
           "name": "43 - Sans nom = 400",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -2022,7 +2066,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"classeCode\": \"L1\",\r\n  \"anneeId\": \"{{anneeId}}\"\r\n}",
+              "raw": "{\r\n  \"anneeId\": \"{{anneeId}}\",\r\n  \"classeCode\": \"L1\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2035,14 +2079,14 @@
           "name": "44 - Nom trop court = 400",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -2067,7 +2111,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"libelle\": \"ab\",\r\n  \"anneeId\": \"{{anneeId}}\",\r\n  \"classeCode\": \"L1\"\r\n}",
+              "raw": "{\r\n  \"anneeId\": \"{{anneeId}}\",\r\n  \"classeCode\": \"L1\",\r\n  \"libelle\": \"ab\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2080,14 +2124,14 @@
           "name": "45 - Classe inconnue = 400",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -2112,7 +2156,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"libelle\": \"Essai classe\",\r\n  \"anneeId\": \"{{anneeId}}\",\r\n  \"classeCode\": \"Z9\"\r\n}",
+              "raw": "{\r\n  \"anneeId\": \"{{anneeId}}\",\r\n  \"classeCode\": \"Z9\",\r\n  \"libelle\": \"Essai classe\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2125,14 +2169,14 @@
           "name": "46 - Annee inconnue = 404",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -2157,7 +2201,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"libelle\": \"Essai annee\",\r\n  \"anneeId\": 999999,\r\n  \"classeCode\": \"L1\"\r\n}",
+              "raw": "{\r\n  \"anneeId\": 999999,\r\n  \"classeCode\": \"L1\",\r\n  \"libelle\": \"Essai annee\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2170,14 +2214,14 @@
           "name": "47 - Date de reference dans le futur = 400",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -2202,7 +2246,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"libelle\": \"Essai futur\",\r\n  \"anneeId\": \"{{anneeId}}\",\r\n  \"dateReference\": \"{{demain}}\",\r\n  \"classeCode\": \"L1\"\r\n}",
+              "raw": "{\r\n  \"dateReference\": \"{{demain}}\",\r\n  \"anneeId\": \"{{anneeId}}\",\r\n  \"classeCode\": \"L1\",\r\n  \"libelle\": \"Essai futur\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2215,14 +2259,14 @@
           "name": "48 - Sans annee = 400",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -2265,16 +2309,16 @@
           "name": "49 - Excel de linstantane",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
                   "pm.test('Un fichier Excel', function () { pm.expect(pm.response.headers.get('Content-Type')).to.include('spreadsheetml'); pm.expect(pm.response.text().slice(0, 2)).to.eql('PK'); pm.expect(pm.response.size().body).to.be.above(4000); });",
                   "pm.test('Le nom du fichier porte le nom de linstantane', function () { var cd = pm.response.headers.get('Content-Disposition'); pm.expect(cd).to.include('attachment'); pm.expect(cd).to.include('liste-jury-L1-'); pm.expect(cd).to.include('-instantane-Veille-'); pm.expect(cd).to.include('.xlsx'); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -2300,15 +2344,15 @@
           "name": "50 - Word de linstantane (statut AUCUN)",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
                   "pm.test('Un fichier Word', function () { pm.expect(pm.response.headers.get('Content-Type')).to.include('wordprocessingml'); pm.expect(pm.response.text().slice(0, 2)).to.eql('PK'); pm.expect(pm.response.size().body).to.be.above(4000); pm.expect(pm.response.headers.get('Content-Disposition')).to.include('-instantane-Veille-'); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -2340,16 +2384,16 @@
           "name": "51 - PDF de linstantane",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
                   "pm.test('Un PDF', function () { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'); pm.expect(pm.response.text().slice(0, 4)).to.eql('%PDF'); pm.expect(pm.response.size().body).to.be.above(1500); });",
                   "pm.test('Nom', function () { pm.expect(pm.response.headers.get('Content-Disposition')).to.include('-instantane-Veille-'); pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -2375,16 +2419,16 @@
           "name": "52 - Liste daffichage de linstantane en PDF",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
                   "pm.test('Un PDF', function () { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'); pm.expect(pm.response.text().slice(0, 4)).to.eql('%PDF'); pm.expect(pm.response.size().body).to.be.above(1500); });",
                   "pm.test('Nom affichage-L1-...-instantane-Veille', function () { var cd = pm.response.headers.get('Content-Disposition'); pm.expect(cd).to.include('affichage-L1-'); pm.expect(cd).to.include('-instantane-Veille-'); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -2411,14 +2455,14 @@
           "name": "53 - Export dun instantane inconnu = 404",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -2444,26 +2488,26 @@
           "name": "54 - Le journal des exports (DG) : ces 4 exports, avec le nom de linstantane",
           "event": [
             {
+              "listen": "prerequest",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "pm.environment.set('accessToken', pm.environment.get('dgToken'));",
-                  "pm.environment.set('accessExpireAt', pm.environment.get('dgExpire'));"
-                ]
-              },
-              "listen": "prerequest"
+                  "pm.environment.set('accessExpireAt', String(Date.now() + 600000));"
+                ],
+                "type": "text/javascript"
+              }
             },
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
                   "pm.test('Dans lordre : affichage PDF, PDF, Word, Excel', function () { var s = j.donnees; pm.expect(s.length).to.eql(4); pm.expect(s.map(function (e) { return e.format; })).to.eql(['pdf', 'pdf', 'docx', 'xlsx']); pm.expect(s.map(function (e) { return e.type; })).to.eql(['AFFICHAGE', 'LISTE', 'LISTE', 'LISTE']); });",
                   "pm.test('Chaque trace nomme linstantane, son auteur et son filtre', function () { var nom = 'Veille ' + pm.environment.get('suffixe'); pm.expect(j.donnees.every(function (e) { return e.instantane === nom && e.utilisateur.nomUtilisateur === 'sgac.demo' && e.classe === 'L1'; })).to.eql(true); pm.expect(j.donnees[2].filtre.statut).to.eql('AUCUN'); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -2503,24 +2547,24 @@
           "name": "55 - Le Budget ne voit PAS les instantanes = 403",
           "event": [
             {
+              "listen": "prerequest",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "pm.environment.set('accessToken', pm.environment.get('budgetToken'));",
-                  "pm.environment.set('accessExpireAt', pm.environment.get('budgetExpire'));"
-                ]
-              },
-              "listen": "prerequest"
+                  "pm.environment.set('accessExpireAt', String(Date.now() + 600000));"
+                ],
+                "type": "text/javascript"
+              }
             },
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -2544,14 +2588,14 @@
           "name": "56 - Le Budget ne fige PAS = 403",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -2576,7 +2620,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"libelle\": \"Tentative du Budget\",\r\n  \"anneeId\": \"{{anneeId}}\",\r\n  \"classeCode\": \"L1\"\r\n}",
+              "raw": "{\r\n  \"anneeId\": \"{{anneeId}}\",\r\n  \"classeCode\": \"L1\",\r\n  \"libelle\": \"Tentative du Budget\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2589,14 +2633,14 @@
           "name": "57 - Le Budget ne lit PAS un instantane = 403",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -2621,14 +2665,14 @@
           "name": "58 - SANS jeton = 401",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 401', function () { pm.response.to.have.status(401); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -2655,25 +2699,25 @@
           "name": "59 - Le DG voit les instantanes (en choisissant linstitut)",
           "event": [
             {
+              "listen": "prerequest",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "pm.environment.set('accessToken', pm.environment.get('dgToken'));",
-                  "pm.environment.set('accessExpireAt', pm.environment.get('dgExpire'));"
-                ]
-              },
-              "listen": "prerequest"
+                  "pm.environment.set('accessExpireAt', String(Date.now() + 600000));"
+                ],
+                "type": "text/javascript"
+              }
             },
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
                   "pm.test('Deux', function () { pm.expect(j.pagination.total).to.eql(2); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -2708,15 +2752,15 @@
           "name": "60 - Connexion sgac.demob",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
                   "if (j) { pm.environment.set('demobToken', j.jetonAcces); pm.environment.set('demobExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -2741,7 +2785,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"identifiant\": \"sgac.demob\",\r\n  \"motDePasse\": \"Essap@Dev2026\"\r\n}",
+              "raw": "{\r\n  \"motDePasse\": \"Essap@Dev2026\",\r\n  \"identifiant\": \"sgac.demob\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2757,14 +2801,14 @@
           "name": "61 - Un autre institut ne lit pas cet instantane = 404",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -2789,15 +2833,15 @@
           "name": "62 - Sa liste ne contient rien de DEMO-LOCAL",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
                   "pm.test('Aucun', function () { pm.expect(j.pagination.total).to.eql(0); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -2827,14 +2871,14 @@
           "name": "63 - Il ne peut pas exporter cet instantane = 404",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -2860,14 +2904,14 @@
           "name": "64 - Il ne peut pas figer une annee de DEMO-LOCAL = 404",
           "event": [
             {
+              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
-                ]
-              },
-              "listen": "test"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -2892,7 +2936,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"libelle\": \"Intrus\",\r\n  \"anneeId\": \"{{anneeId}}\",\r\n  \"classeCode\": \"L1\"\r\n}",
+              "raw": "{\r\n  \"anneeId\": \"{{anneeId}}\",\r\n  \"classeCode\": \"L1\",\r\n  \"libelle\": \"Intrus\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"

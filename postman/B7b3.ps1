@@ -9,7 +9,7 @@ $ligneJs = "var f = function (d) { return [d.matricule, d.nom, d.totalDu, d.tota
 $pdfOk = "pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'); pm.expect(pm.response.text().slice(0, 4)).to.eql('%PDF'); pm.expect(pm.response.size().body).to.be.above(1500);"
 
 function Restaurer($role) {
-    @( "pm.environment.set('accessToken', pm.environment.get('${role}Token'));", "pm.environment.set('accessExpireAt', pm.environment.get('${role}Expire'));" )
+    @( "pm.environment.set('accessToken', pm.environment.get('${role}Token'));", "pm.environment.set('accessExpireAt', String(Date.now() + 600000));" )
 }
 function Connexion($dossier, $role, $identifiant, $numero) {
     Req $dossier ("{0} - Connexion {1}" -f $numero, $identifiant) POST '/api/v1/auth/connexion' -SansAuth `
@@ -22,14 +22,14 @@ function Connexion($dossier, $role, $identifiant, $numero) {
 function Cle($nom) { @{ 'Idempotency-Key' = "$nom-{{suffixe}}" } }
 
 # Cree un etudiant de L1 par le vrai parcours : question, demande, le SGAC la retrouve, puis la finalise
-function Etudiant($lettre, $debut) {
+function Etudiant($dossier, $lettre, $debut) {
     $r = @()
-    $r += Req 'Preparation' ("{0} - Question anti-robot ({1})" -f $debut, $lettre) GET '/api/v1/public/inscription/DEMO-LOCAL/captcha' -SansAuth `
+    $r += Req $dossier ("{0} - Question anti-robot ({1})" -f $debut, $lettre) GET '/api/v1/public/inscription/DEMO-LOCAL/captcha' -SansAuth `
         -Tests @(
             (T-Statut 200),
             "if (j) { var m = /(\d+)\s*\+\s*(\d+)/.exec(j.question); pm.environment.set('captchaJeton', j.jeton); pm.environment.set('captchaReponse', String(Number(m[1]) + Number(m[2]))); }"
         )
-    $r += Req 'Preparation' ("{0} - Demande dinscription de {1}" -f ($debut + 1), $lettre) POST '/api/v1/public/inscription/DEMO-LOCAL' -SansAuth `
+    $r += Req $dossier ("{0} - Demande dinscription de {1}" -f ($debut + 1), $lettre) POST '/api/v1/public/inscription/DEMO-LOCAL' -SansAuth `
         -Avant $attente `
         -Corps @{
             nom = "Fige$lettre{{suffixe}}"; postnom = 'Postman'; prenom = 'B7b3'; sexe = 'F'; dateNaissance = '2005-04-20'
@@ -39,10 +39,10 @@ function Etudiant($lettre, $debut) {
             classeCode = 'L1'; captchaJeton = '{{captchaJeton}}'; captchaReponse = '{{captchaReponse}}'
         } `
         -Tests @( (T-Statut 201) )
-    $r += Req 'Preparation' ("{0} - Le SGAC retrouve la demande de {1}" -f ($debut + 2), $lettre) GET "/api/v1/demandes-inscription?statut=EN_ATTENTE&q=Fige$lettre{{suffixe}}" `
+    $r += Req $dossier ("{0} - Le SGAC retrouve la demande de {1}" -f ($debut + 2), $lettre) GET "/api/v1/demandes-inscription?statut=EN_ATTENTE&q=Fige$lettre{{suffixe}}" `
         -Avant (Restaurer 'sgac') `
         -Tests @( (T-Statut 200), "if (j) { pm.environment.set('demandeId', j.donnees[0].id); }" )
-    $r += Req 'Preparation' ("{0} - Le SGAC finalise {1}" -f ($debut + 3), $lettre) POST '/api/v1/demandes-inscription/{{demandeId}}/finaliser' `
+    $r += Req $dossier ("{0} - Le SGAC finalise {1}" -f ($debut + 3), $lettre) POST '/api/v1/demandes-inscription/{{demandeId}}/finaliser' `
         -Corps @{ piecesFournies = @('DIPLOME', 'IDENTITE'); faitA = 'Kinshasa' } `
         -Tests @( (T-Statut 200), "if (j) { pm.environment.set('matricule$lettre', j.etudiant.matricule); }" )
     return $r
@@ -71,8 +71,8 @@ $lot += Req 'A. Preparation' '03 - Identifiant de lInstitut DEMO-LOCAL' GET '/ap
 $lot += Req 'A. Preparation' '04 - Lannee scolaire active' GET '/api/v1/rapports/annuel' `
     -Entetes $hDemo -Tests @( (T-Statut 200), "if (j) { pm.environment.set('anneeId', String(j.periode.anneeScolaire.id)); }" )
 
-$lot += Etudiant 'A' 5
-$lot += Etudiant 'B' 9
+$lot += Etudiant 'A. Preparation' 'A' 5
+$lot += Etudiant 'A. Preparation' 'B' 9
 
 $lot += Connexion 'A. Preparation' 'budget' 'budget.demo' '13'
 $lot += Req 'A. Preparation' '14 - Fixer le taux a 2900' POST '/api/v1/taux-change' -Corps @{ taux = 2900; confirmer = $true } -Tests @( (T-Statut 201) )
@@ -126,7 +126,8 @@ $lot += Req 'C. Le reel change, pas linstantane' '22 - Le Budget encaisse 100 US
     -Avant (Restaurer 'budget') `
     -Entetes (Cle 'fa2') -Corps @{ matricule = '{{matriculeA}}'; fraisId = '{{fraisMinervalId}}'; montant = 100; devise = 'USD'; mode = 'ESPECES' } -Tests @( (T-Statut 201) )
 
-$lot += Etudiant 'C' 23
+$lot += Connexion 'C. Le reel change, pas linstantane' 'sgac' 'sgac.demo' '22b'
+$lot += Etudiant 'C. Le reel change, pas linstantane' 'C' 23
 
 $lot += Req 'C. Le reel change, pas linstantane' '27 - La liste en direct a change : A a paye 150, et C est arrive' GET $live `
     -Tests @(
