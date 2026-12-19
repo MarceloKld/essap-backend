@@ -24,6 +24,7 @@ import { RapportsModule } from './modules/rapports/rapports.module.js';
 import { TresorerieModule } from './modules/tresorerie/tresorerie.module.js';
 import { ParcoursModule } from './modules/parcours/parcours.module.js';
 import { JuryModule } from './modules/jury/jury.module.js';
+import { PublicInstitutsModule } from './modules/public-instituts/public-instituts.module.js';
 import { DemandesInscriptionModule } from './modules/demandes-inscription/demandes-inscription.module.js';
 import { EspaceEtudiantModule } from './modules/espace-etudiant/espace-etudiant.module.js';
 import { UtilisateursModule } from './modules/utilisateurs/utilisateurs.module.js';
@@ -62,6 +63,7 @@ import { UtilisateursModule } from './modules/utilisateurs/utilisateurs.module.j
     TresorerieModule,
     ParcoursModule,
     JuryModule,
+    PublicInstitutsModule,
     DemandesInscriptionModule,
     EspaceEtudiantModule,
     EtudiantsModule,

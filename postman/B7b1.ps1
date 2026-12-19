@@ -81,11 +81,11 @@ $lot += Req 'A. Preparation' '04 - Remise des seuils par defaut (au cas ou un es
 $lot += Req 'A. Preparation' '05 - Lannee scolaire active' GET '/api/v1/rapports/annuel' `
     -Entetes $hDemo -Tests @( (T-Statut 200), "if (j) { pm.environment.set('anneeId', String(j.periode.anneeScolaire.id)); }" )
 
-$lot += Req 'A. Preparation' '06 - Lannee 2025-2026 (celle des dettes anciennes)' GET '/api/v1/dettes?q=DM250902' `
+$lot += Req 'A. Preparation' '06 - Lannee 2025-2026 (celle des dettes anciennes)' GET '/api/v1/dettes/resume' `
     -Entetes $hDemo `
     -Tests @(
         (T-Statut 200),
-        "if (j) { var a = j.donnees[0].annees.filter(function (x) { return x.annee === '2025-2026'; })[0]; pm.environment.set('annee2025Id', String(a.anneeId)); }"
+        "if (j) { var a = j.annees.filter(function (x) { return x.annee === '2025-2026'; })[0]; pm.environment.set('annee2025Id', String(a.anneeId)); }"
     )
 
 $lot += Etudiant 'A' 7
