@@ -69,6 +69,8 @@ model Paiement {
   @@index([statut, payeLe])
   @@index([institutId, payeLe])
   @@unique([institutId, cleIdempotence])
+  corrections CorrectionPaiement[] @relation("CorrectionDuPaiement")
+  correctionsRemplacantes CorrectionPaiement[] @relation("CorrectionRemplacante")
   @@map("paiements")
 }
 

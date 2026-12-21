@@ -1,0 +1,80 @@
+// ============================================================
+//  CORRECTIONS DE PAIEMENTS (étape B8a)
+// ============================================================
+// Un paiement validé ne se modifie jamais : on l'ANNULE (ligne inverse dans le journal de caisse) et, si besoin, on enregistre
+// à sa place un paiement correct. Le Budget demande, le DG approuve, le SGAC confirme (et la correction s'exécute) ;
+// le Super Admin corrige directement. Aucune demande ni aucune décision ne se supprime jamais (déclencheurs de la base).
+
+enum StatutCorrection {
+  EN_ATTENTE_DG
+  EN_ATTENTE_SGAC
+  EXECUTEE
+  REFUSEE
+  RETIREE
+
+  @@map("statut_correction")
+}
+
+enum MotifCorrection {
+  MONTANT
+  ETUDIANT
+  FRAIS
+  MODE
+  DOUBLON
+  AUTRE
+
+  @@map("motif_correction")
+}
+
+enum ActionCorrection {
+  DEMANDE
+  APPROBATION
+  CONFIRMATION
+  REFUS
+  RETRAIT
+  EXECUTION_DIRECTE
+
+  @@map("action_correction")
+}
+
+model CorrectionPaiement {
+  id                   String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institutId           Int              @map("institut_id")
+  paiementId           String           @map("paiement_id") @db.Uuid
+  paiementRemplacantId String?          @map("paiement_remplacant_id") @db.Uuid
+  motif                MotifCorrection
+  commentaire          String           @db.VarChar(500)
+  remplacement         Json? // ce qui doit exister après la correction (déjà fusionné avec le paiement d'origine)
+  avant                Json // le paiement d'origine, tel qu'il était au moment de la demande
+  statut               StatutCorrection
+  directe              Boolean          @default(false)
+  demandePar           String           @map("demande_par") @db.Uuid
+  demandeLe            DateTime         @default(now()) @map("demande_le") @db.Timestamptz(3)
+  executeLe            DateTime?        @map("execute_le") @db.Timestamptz(3)
+  modifieLe            DateTime         @updatedAt @map("modifie_le") @db.Timestamptz(3)
+
+  institut   Institut             @relation(fields: [institutId], references: [id])
+  paiement   Paiement             @relation("CorrectionDuPaiement", fields: [paiementId], references: [id])
+  remplacant Paiement?            @relation("CorrectionRemplacante", fields: [paiementRemplacantId], references: [id])
+  decisions  DecisionCorrection[]
+
+  @@index([institutId, statut, demandeLe])
+  @@index([paiementId])
+  @@index([demandePar, demandeLe])
+  @@map("corrections_paiement")
+}
+
+model DecisionCorrection {
+  id           String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  correctionId String           @map("correction_id") @db.Uuid
+  action       ActionCorrection
+  parId        String           @map("par_id") @db.Uuid
+  parRole      String           @map("par_role") @db.VarChar(20)
+  commentaire  String?          @db.VarChar(500)
+  decideLe     DateTime         @default(now()) @map("decide_le") @db.Timestamptz(3)
+
+  correction CorrectionPaiement @relation(fields: [correctionId], references: [id])
+
+  @@index([correctionId, decideLe])
+  @@map("decisions_correction")
+}

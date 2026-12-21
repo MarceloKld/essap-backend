@@ -19,7 +19,7 @@ const CODES_FRAIS_ENTREE = ['INSCRIPTION', 'REINSCRIPTION'];
 const MS_PAR_JOUR = 86_400_000;
 const DECALAGE_KINSHASA_MS = 3_600_000; // Kinshasa = UTC+1, sans heure d'été
 // Tolérance d'arrondi pour un paiement dans l'AUTRE devise : 0,50 USD ou 500 FC (en centimes)
-const TOLERANCE_ARRONDI: Record<CodeDevise, number> = { USD: 50, FC: 50_000 };
+export const TOLERANCE_ARRONDI: Record<CodeDevise, number> = { USD: 50, FC: 50_000 };
 
 // ---------------------------------------------------------------------------------------
 //  Outils de calcul
@@ -35,7 +35,7 @@ function fenetreDuJour(jour: Date): { debut: Date; fin: Date } {
  * Montant à demander dans l'AUTRE devise pour couvrir un reste, arrondi vers le HAUT :
  * au franc entier pour les FC, au centime pour les USD. Le taux est le nombre de FC pour 1 USD.
  */
-function montantADemander(centimes: number, de: CodeDevise, vers: CodeDevise, taux: number): number {
+export function montantADemander(centimes: number, de: CodeDevise, vers: CodeDevise, taux: number): number {
   if (de === vers) return centimes;
   if (de === 'USD') return Math.ceil(Number(((centimes * taux) / 100).toFixed(6))) * 100;
   return Math.ceil(Number((centimes / taux).toFixed(6)));
@@ -539,7 +539,7 @@ export class PaiementsService {
    * La situation d'un étudiant pour une année : pour chaque frais qui le concerne, ce qui est dû, payé, en attente,
    * le reste et les retards. Les frais d'entrée (inscription ou réinscription) dépendent du TYPE de son inscription.
    */
-  private async situationEtudiant(db: Db, institutId: number, etudiantId: string, anneeId: number) {
+  async situationEtudiant(db: Db, institutId: number, etudiantId: string, anneeId: number) {
     const inscription = await db.inscription.findFirst({
       where: { etudiantId, anneeId, institutId, annuleeLe: null },
       select: { id: true, type: true, classe: { select: { id: true, code: true, filiereId: true } } },
@@ -595,7 +595,7 @@ export class PaiementsService {
    * Émet le reçu d'un paiement VALIDÉ, dans la MÊME transaction que la validation :
    * il n'existe donc jamais de paiement validé sans reçu. Le reçu garde « l'instantané » du reste à payer.
    */
-  private async emettreRecu(tx: Db, institutId: number, paiementId: string, acteurId: string): Promise<void> {
+  async emettreRecu(tx: Db, institutId: number, paiementId: string, acteurId: string): Promise<void> {
     const p = await tx.paiement.findFirstOrThrow({ where: { id: paiementId, institutId }, select: { etudiantId: true, anneeId: true, fraisId: true } });
     const situation = await this.situationEtudiant(tx, institutId, p.etudiantId, p.anneeId);
     const frais = situation?.frais.find((f) => f.id === p.fraisId);
@@ -618,7 +618,7 @@ export class PaiementsService {
     });
   }
 
-  private fraisConcerne(frais: { classeId: number | null; filiereId: number | null }, classe: { id: number; filiereId: number }): boolean {
+  fraisConcerne(frais: { classeId: number | null; filiereId: number | null }, classe: { id: number; filiereId: number }): boolean {
     if (frais.classeId !== null) return frais.classeId === classe.id;
     if (frais.filiereId !== null) return frais.filiereId === classe.filiereId;
     return true;
@@ -658,7 +658,7 @@ export class PaiementsService {
     return p.anneeId;
   }
 
-  private ecrireMouvement(
+  ecrireMouvement(
     tx: Db,
     m: {
       institutId: number; anneeId: number; sens: 'ENTREE' | 'SORTIE'; type: 'ENCAISSEMENT' | 'ANNULATION_ENCAISSEMENT';

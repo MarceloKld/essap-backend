@@ -8,5 +8,6 @@ import { PaiementsService } from './paiements.service.js';
   imports: [TauxChangeModule, RecusModule], // pour le taux du jour
   controllers: [PaiementsController],
   providers: [PaiementsService],
+  exports: [PaiementsService], // les corrections de paiements s'en servent
 })
 export class PaiementsModule {}

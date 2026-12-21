@@ -48,6 +48,7 @@ model Institut {
   depenses Depense[]
   cloturesCaisse ClotureCaisse[]
   instantanesJury InstantaneJury[]
+  correctionsPaiement CorrectionPaiement[]
 
   @@map("instituts")
 }
