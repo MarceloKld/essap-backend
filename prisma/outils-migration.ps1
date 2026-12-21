@@ -7,6 +7,7 @@ $script:IndexProteges = @(
   'uq_paiement_reference_par_mode',
   'uq_recu_valide_par_paiement',
   'uq_correction_ouverte_par_paiement',
+  'uq_audit_chaine_rang',
   'uq_mouvement_par_depense_et_type',
   'uq_depense_reference_par_beneficiaire'
 )

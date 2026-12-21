@@ -118,5 +118,9 @@ model JournalAudit {
   @@index([entite, entiteId])
   @@index([action, creeLe])
   @@index([creeLe])
+  chaine Int @default(0)
+  rang BigInt @default(0)
+  empreinte String @default("") @db.VarChar(64)
+  empreintePrecedente String @default("") @map("empreinte_precedente") @db.VarChar(64)
   @@map("journal_audit")
 }
