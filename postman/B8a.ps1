@@ -135,9 +135,9 @@ $lot += Req 'B. Les demandes' (Titre 'Passer en banque sans bordereau = 400') PO
     -Tests @( (T-Statut 400), (T-Verif 'Message : bordereau' "pm.expect(JSON.stringify(j.message)).to.include('bordereau');") )
 $lot += Req 'B. Les demandes' (Titre 'Paiement inconnu = 404') POST '/api/v1/corrections' `
     -Corps @{ paiementId = '00000000-0000-4000-8000-000000000000'; motif = 'DOUBLON'; commentaire = $motifLong } -Tests @( (T-Statut 404) )
-$lot += Req 'B. Les demandes' (Titre 'Un remplacement IMPOSSIBLE est refuse des le depot (500 USD sur un minerval de 300)') POST '/api/v1/corrections' `
-    -Corps @{ paiementId = '{{pMinervalId}}'; motif = 'MONTANT'; commentaire = $motifLong; remplacement = @{ montant = 500 } } `
-    -Tests @( (T-Statut 409), (T-Verif 'Refuse a lavance, avec le montant restant' "pm.expect(j.message).to.include('refusée'); pm.expect(j.message).to.include('trop'); pm.expect(j.message).to.include('300.00');") )
+$lot += Req 'B. Les demandes' (Titre 'Un remplacement IMPOSSIBLE est refuse des le depot (500 USD sur un laboratoire de 40)') POST '/api/v1/corrections' `
+    -Corps @{ paiementId = '{{pLaboId}}'; motif = 'MONTANT'; commentaire = $motifLong; remplacement = @{ montant = 500 } } `
+    -Tests @( (T-Statut 409), (T-Verif 'Refuse a lavance, avec le montant restant' "pm.expect(j.message).to.include('refusée'); pm.expect(j.message).to.include('trop'); pm.expect(j.message).to.include('40.00');") )
 
 $lot += Req 'B. Les demandes' (Titre 'DOUBLON : le laboratoire a ete enregistre deux fois') POST '/api/v1/corrections' `
     -Corps @{ paiementId = '{{pLaboId}}'; motif = 'DOUBLON'; commentaire = 'Encaissement enregistre deux fois par erreur au guichet' } `
