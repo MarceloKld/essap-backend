@@ -13,6 +13,7 @@ export interface EntreePdf {
   motifAnnulation: string | null;
   contenu: SnapshotRecu;
   emisPar: string | null;
+  lien: string | null; // « Remplace le reçu R-… » ou « Remplacé par le reçu R-… » (corrections de paiements)
 }
 
 const DUREE_CACHE_MS = 10 * 60_000; // le logo change rarement : on le garde en mémoire 10 minutes
@@ -33,7 +34,7 @@ export class RecusPdfService {
       this.chargerPhoto(e.contenu.paiement.id),
     ]);
     return rendreRecu(format, {
-      numero: e.numero, mention: e.mention, annule: e.annule, motifAnnulation: e.motifAnnulation, contenu: e.contenu, caissier, logo, photo,
+      numero: e.numero, mention: e.mention, annule: e.annule, motifAnnulation: e.motifAnnulation, contenu: e.contenu, caissier, logo, photo, lien: e.lien,
     });
   }
 

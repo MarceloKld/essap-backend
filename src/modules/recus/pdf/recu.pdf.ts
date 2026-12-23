@@ -18,6 +18,7 @@ export interface DonneesPdfRecu {
   contenu: SnapshotRecu;
   caissier: string | null;
   logo: Buffer | null; // PNG
+  lien: string | null; // « Remplace le reçu R-… » ou « Remplacé par le reçu R-… »
   photo: Buffer | null; // JPEG : la photo de l'étudiant, pour que le surveillant vérifie son identité
 }
 
@@ -141,6 +142,10 @@ function dessinerA4(doc: Doc, d: DonneesPdfRecu): void {
   doc.save().roundedRect(M + W - 170, y, 170, 26, 4).lineWidth(1.5).stroke(couleur).restore();
   doc.font('Helvetica-Bold').fontSize(12).fillColor(couleur).text(d.mention, M + W - 170, y + 7, { width: 170, align: 'center' });
   y += 26 + 14;
+  if (d.lien) {
+    doc.font('Helvetica-Bold').fontSize(10).fillColor(ORANGE).text(d.lien, M, y - 6, { width: W });
+    y += 14;
+  }
 
   if (d.annule) {
     const texte = `PAIEMENT ANNULÉ${d.motifAnnulation ? ` - Motif : ${d.motifAnnulation}` : ''}`;
@@ -279,6 +284,7 @@ function dessinerThermique(doc: Doc, d: DonneesPdfRecu, largeur: number, marge: 
   // ---- Titre, numéro, date, mention
   centre('REÇU DE PAIEMENT', base + 1, true);
   centre(`N° ${d.numero}`, base, true);
+  if (d.lien) centre(d.lien, base - 1, true, ORANGE);
   centre(dateHeure(c.paiement.valideLe ?? c.paiement.payeLe), base - 0.5, false, GRIS);
   const couleur = couleurMention(d);
   const yM = doc.y + 3;

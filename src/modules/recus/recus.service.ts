@@ -46,6 +46,8 @@ export interface Perimetre {
 const CHAMPS_RECU = {
   id: true, numero: true, snapshot: true, nombreReimpressions: true, premiereImpressionLe: true, genereLe: true, generePar: true,
   paiement: { select: { id: true, statut: true, motifAnnulation: true, annuleLe: true } },
+  remplace: { select: { numero: true } }, // l'ancien reçu que celui-ci remplace (correction de paiement)
+  remplacePar: { select: { numero: true } }, // le reçu qui remplace celui-ci
 } satisfies Prisma.RecuSelect;
 type RecuLu = Prisma.RecuGetPayload<{ select: typeof CHAMPS_RECU }>;
 
@@ -60,6 +62,8 @@ function presenter(r: RecuLu) {
     annule: r.paiement.statut === 'ANNULE',
     motifAnnulation: r.paiement.motifAnnulation,
     impressions: { originalImprime: r.premiereImpressionLe !== null, duplicatas: r.nombreReimpressions },
+    remplace: r.remplace ? { numero: r.remplace.numero } : null,
+    remplacePar: r.remplacePar ? { numero: r.remplacePar.numero } : null,
     contenu: r.snapshot, // l'instantané, tel qu'il était au moment du paiement
   };
 }

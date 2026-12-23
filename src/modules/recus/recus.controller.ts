@@ -36,6 +36,7 @@ export class RecusController {
       {
         numero: r.recu.numero, mention: r.mention, annule: r.recu.annule, motifAnnulation: r.recu.motifAnnulation,
         contenu: r.recu.contenu as unknown as SnapshotRecu, emisPar: r.recu.emisPar,
+        lien: r.recu.remplace ? `Remplace le reçu ${r.recu.remplace.numero}` : r.recu.remplacePar ? `Remplacé par le reçu ${r.recu.remplacePar.numero}` : null,
       },
       format ?? 'a4',
     );
