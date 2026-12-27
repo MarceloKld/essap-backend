@@ -27,6 +27,7 @@ import { JuryModule } from './modules/jury/jury.module.js';
 import { PublicInstitutsModule } from './modules/public-instituts/public-instituts.module.js';
 import { CorrectionsModule } from './modules/corrections/corrections.module.js';
 import { AuditIntegriteModule } from './modules/audit-integrite/audit-integrite.module.js';
+import { PortailModule } from './modules/portail/portail.module.js';
 import { DemandesInscriptionModule } from './modules/demandes-inscription/demandes-inscription.module.js';
 import { EspaceEtudiantModule } from './modules/espace-etudiant/espace-etudiant.module.js';
 import { UtilisateursModule } from './modules/utilisateurs/utilisateurs.module.js';
@@ -68,6 +69,7 @@ import { UtilisateursModule } from './modules/utilisateurs/utilisateurs.module.j
     PublicInstitutsModule,
     CorrectionsModule,
     AuditIntegriteModule,
+    PortailModule,
     DemandesInscriptionModule,
     EspaceEtudiantModule,
     EtudiantsModule,
