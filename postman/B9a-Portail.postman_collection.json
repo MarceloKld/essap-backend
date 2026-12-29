@@ -4,17 +4,18 @@
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
-    "type": "bearer",
     "bearer": [
       {
+        "value": "{{accessToken}}",
         "type": "string",
-        "key": "token",
-        "value": "{{accessToken}}"
+        "key": "token"
       }
-    ]
+    ],
+    "type": "bearer"
   },
   "event": [
     {
+      "listen": "prerequest",
       "script": {
         "exec": [
           "// À coller dans : collection > Scripts > Pre-request",
@@ -35,10 +36,10 @@
           "}"
         ],
         "type": "text/javascript"
-      },
-      "listen": "prerequest"
+      }
     },
     {
+      "listen": "test",
       "script": {
         "exec": [
           "// À coller dans : collection > Scripts > Post-response",
@@ -54,8 +55,7 @@
           "}"
         ],
         "type": "text/javascript"
-      },
-      "listen": "test"
+      }
     }
   ],
   "item": [
@@ -66,6 +66,7 @@
           "name": "01 - Connexion budget.demo",
           "event": [
             {
+              "listen": "prerequest",
               "script": {
                 "exec": [
                   "var s = String(Date.now()).slice(-8);",
@@ -74,10 +75,10 @@
                   "pm.environment.set('telY', '+2439' + String((Number(s) + 1) % 100000000).padStart(8, '0'));"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "prerequest"
+              }
             },
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
@@ -85,16 +86,15 @@
                   "if (j) { pm.environment.set('budgetToken', j.jetonAcces); pm.environment.set('budgetExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
             "method": "POST",
             "header": [
               {
-                "value": "application/json",
-                "key": "Content-Type"
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -127,6 +127,7 @@
           "name": "02 - Connexion sgac.demo",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
@@ -134,16 +135,15 @@
                   "if (j) { pm.environment.set('sgacToken', j.jetonAcces); pm.environment.set('sgacExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
             "method": "POST",
             "header": [
               {
-                "value": "application/json",
-                "key": "Content-Type"
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -176,6 +176,7 @@
           "name": "03 - Connexion superadmin",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
@@ -183,16 +184,15 @@
                   "if (j) { pm.environment.set('saToken', j.jetonAcces); pm.environment.set('saExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
             "method": "POST",
             "header": [
               {
-                "value": "application/json",
-                "key": "Content-Type"
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -225,6 +225,7 @@
           "name": "04 - Identifiant de lInstitut DEMO-LOCAL",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
@@ -232,8 +233,7 @@
                   "if (j) { pm.environment.set('institutDemoId', String(j.donnees[0].id)); }"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
@@ -251,8 +251,8 @@
               ],
               "query": [
                 {
-                  "value": "DEMO-LOCAL",
-                  "key": "q"
+                  "key": "q",
+                  "value": "DEMO-LOCAL"
                 }
               ]
             }
@@ -262,6 +262,7 @@
           "name": "05 - Question anti-robot (X)",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
@@ -269,8 +270,7 @@
                   "if (j) { var m = /(\\d+)\\s*\\+\\s*(\\d+)/.exec(j.question); pm.environment.set('captchaJeton', j.jeton); pm.environment.set('captchaReponse', String(Number(m[1]) + Number(m[2]))); }"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
@@ -299,31 +299,31 @@
           "name": "06 - Demande dinscription de X",
           "event": [
             {
+              "listen": "prerequest",
               "script": {
                 "exec": [
                   "setTimeout(function () {}, 3000);"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "prerequest"
+              }
             },
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
             "method": "POST",
             "header": [
               {
-                "value": "application/json",
-                "key": "Content-Type"
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -341,7 +341,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"nom\": \"PortX{{suffixe}}\",\r\n  \"etablissementOrigine\": \"Lycee Postman\",\r\n  \"contactUrgenceTelephone\": \"0899999999\",\r\n  \"lieuNaissance\": \"Kinshasa\",\r\n  \"villePaysOrigine\": \"Kinshasa / RDC\",\r\n  \"prenom\": \"B9a\",\r\n  \"dernierDiplome\": \"Diplome detat\",\r\n  \"adresse\": \"Gombe\",\r\n  \"classeCode\": \"L1\",\r\n  \"contactUrgenceNom\": \"Parent Test\",\r\n  \"etatCivil\": \"CELIBATAIRE\",\r\n  \"sexe\": \"F\",\r\n  \"postnom\": \"Postman\",\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"captchaJeton\": \"{{captchaJeton}}\",\r\n  \"telephone\": \"{{telX}}\",\r\n  \"nationalite\": \"Congolaise\",\r\n  \"captchaReponse\": \"{{captchaReponse}}\",\r\n  \"anneeObtention\": 2023\r\n}",
+              "raw": "{\r\n  \"nationalite\": \"Congolaise\",\r\n  \"prenom\": \"B9a\",\r\n  \"nom\": \"PortX{{suffixe}}\",\r\n  \"captchaJeton\": \"{{captchaJeton}}\",\r\n  \"telephone\": \"{{telX}}\",\r\n  \"lieuNaissance\": \"Kinshasa\",\r\n  \"anneeObtention\": 2023,\r\n  \"contactUrgenceTelephone\": \"0899999999\",\r\n  \"villePaysOrigine\": \"Kinshasa / RDC\",\r\n  \"contactUrgenceNom\": \"Parent Test\",\r\n  \"adresse\": \"Gombe\",\r\n  \"sexe\": \"F\",\r\n  \"etatCivil\": \"CELIBATAIRE\",\r\n  \"etablissementOrigine\": \"Lycee Postman\",\r\n  \"captchaReponse\": \"{{captchaReponse}}\",\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"dernierDiplome\": \"Diplome detat\",\r\n  \"classeCode\": \"L1\",\r\n  \"postnom\": \"Postman\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -357,16 +357,17 @@
           "name": "07 - Le SGAC retrouve la demande de X",
           "event": [
             {
+              "listen": "prerequest",
               "script": {
                 "exec": [
                   "pm.environment.set('accessToken', pm.environment.get('sgacToken'));",
                   "pm.environment.set('accessExpireAt', String(Date.now() + 600000));"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "prerequest"
+              }
             },
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
@@ -374,8 +375,7 @@
                   "if (j) { pm.environment.set('demandeId', j.donnees[0].id); }"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
@@ -393,12 +393,12 @@
               ],
               "query": [
                 {
-                  "value": "EN_ATTENTE",
-                  "key": "statut"
+                  "key": "statut",
+                  "value": "EN_ATTENTE"
                 },
                 {
-                  "value": "PortX{{suffixe}}",
-                  "key": "q"
+                  "key": "q",
+                  "value": "PortX{{suffixe}}"
                 }
               ]
             }
@@ -408,6 +408,7 @@
           "name": "08 - Le SGAC finalise X",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
@@ -415,16 +416,15 @@
                   "if (j) { pm.environment.set('matriculeX', j.etudiant.matricule); }"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
             "method": "POST",
             "header": [
               {
-                "value": "application/json",
-                "key": "Content-Type"
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -455,6 +455,7 @@
           "name": "09 - Question anti-robot (Y)",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
@@ -462,8 +463,7 @@
                   "if (j) { var m = /(\\d+)\\s*\\+\\s*(\\d+)/.exec(j.question); pm.environment.set('captchaJeton', j.jeton); pm.environment.set('captchaReponse', String(Number(m[1]) + Number(m[2]))); }"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
@@ -492,31 +492,31 @@
           "name": "10 - Demande dinscription de Y",
           "event": [
             {
+              "listen": "prerequest",
               "script": {
                 "exec": [
                   "setTimeout(function () {}, 3000);"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "prerequest"
+              }
             },
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
             "method": "POST",
             "header": [
               {
-                "value": "application/json",
-                "key": "Content-Type"
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -534,7 +534,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"nom\": \"PortY{{suffixe}}\",\r\n  \"etablissementOrigine\": \"Lycee Postman\",\r\n  \"contactUrgenceTelephone\": \"0899999999\",\r\n  \"lieuNaissance\": \"Kinshasa\",\r\n  \"villePaysOrigine\": \"Kinshasa / RDC\",\r\n  \"prenom\": \"B9a\",\r\n  \"dernierDiplome\": \"Diplome detat\",\r\n  \"adresse\": \"Gombe\",\r\n  \"classeCode\": \"L1\",\r\n  \"contactUrgenceNom\": \"Parent Test\",\r\n  \"etatCivil\": \"CELIBATAIRE\",\r\n  \"sexe\": \"F\",\r\n  \"postnom\": \"Postman\",\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"captchaJeton\": \"{{captchaJeton}}\",\r\n  \"telephone\": \"{{telY}}\",\r\n  \"nationalite\": \"Congolaise\",\r\n  \"captchaReponse\": \"{{captchaReponse}}\",\r\n  \"anneeObtention\": 2023\r\n}",
+              "raw": "{\r\n  \"nationalite\": \"Congolaise\",\r\n  \"prenom\": \"B9a\",\r\n  \"nom\": \"PortY{{suffixe}}\",\r\n  \"captchaJeton\": \"{{captchaJeton}}\",\r\n  \"telephone\": \"{{telY}}\",\r\n  \"lieuNaissance\": \"Kinshasa\",\r\n  \"anneeObtention\": 2023,\r\n  \"contactUrgenceTelephone\": \"0899999999\",\r\n  \"villePaysOrigine\": \"Kinshasa / RDC\",\r\n  \"contactUrgenceNom\": \"Parent Test\",\r\n  \"adresse\": \"Gombe\",\r\n  \"sexe\": \"F\",\r\n  \"etatCivil\": \"CELIBATAIRE\",\r\n  \"etablissementOrigine\": \"Lycee Postman\",\r\n  \"captchaReponse\": \"{{captchaReponse}}\",\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"dernierDiplome\": \"Diplome detat\",\r\n  \"classeCode\": \"L1\",\r\n  \"postnom\": \"Postman\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -550,16 +550,17 @@
           "name": "11 - Le SGAC retrouve la demande de Y",
           "event": [
             {
+              "listen": "prerequest",
               "script": {
                 "exec": [
                   "pm.environment.set('accessToken', pm.environment.get('sgacToken'));",
                   "pm.environment.set('accessExpireAt', String(Date.now() + 600000));"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "prerequest"
+              }
             },
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
@@ -567,8 +568,7 @@
                   "if (j) { pm.environment.set('demandeId', j.donnees[0].id); }"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
@@ -586,12 +586,12 @@
               ],
               "query": [
                 {
-                  "value": "EN_ATTENTE",
-                  "key": "statut"
+                  "key": "statut",
+                  "value": "EN_ATTENTE"
                 },
                 {
-                  "value": "PortY{{suffixe}}",
-                  "key": "q"
+                  "key": "q",
+                  "value": "PortY{{suffixe}}"
                 }
               ]
             }
@@ -601,6 +601,7 @@
           "name": "12 - Le SGAC finalise Y",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
@@ -608,16 +609,15 @@
                   "if (j) { pm.environment.set('matriculeY', j.etudiant.matricule); }"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
             "method": "POST",
             "header": [
               {
-                "value": "application/json",
-                "key": "Content-Type"
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -648,16 +648,17 @@
           "name": "13 - Guichet : identifiants des frais",
           "event": [
             {
+              "listen": "prerequest",
               "script": {
                 "exec": [
                   "pm.environment.set('accessToken', pm.environment.get('budgetToken'));",
                   "pm.environment.set('accessExpireAt', String(Date.now() + 600000));"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "prerequest"
+              }
             },
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
@@ -665,8 +666,7 @@
                   "if (j) { var f = j.frais; pm.environment.set('fraisInscId', f.filter(function (x) { return x.categorie === 'INSCRIPTION'; })[0].fraisId); pm.environment.set('fraisMinervalId', f.filter(function (x) { return x.categorie === 'MINERVAL'; })[0].fraisId); }"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
@@ -685,8 +685,8 @@
               ],
               "query": [
                 {
-                  "value": "{{matriculeX}}",
-                  "key": "matricule"
+                  "key": "matricule",
+                  "value": "{{matriculeX}}"
                 }
               ]
             }
@@ -696,26 +696,26 @@
           "name": "14 - X : inscription 50 USD",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
             "method": "POST",
             "header": [
               {
-                "value": "application/json",
-                "key": "Content-Type"
+                "key": "Content-Type",
+                "value": "application/json"
               },
               {
-                "value": "px1-{{suffixe}}",
-                "key": "Idempotency-Key"
+                "key": "Idempotency-Key",
+                "value": "px1-{{suffixe}}"
               }
             ],
             "url": {
@@ -731,7 +731,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"devise\": \"USD\",\r\n  \"mode\": \"ESPECES\",\r\n  \"montant\": 50,\r\n  \"fraisId\": \"{{fraisInscId}}\",\r\n  \"matricule\": \"{{matriculeX}}\"\r\n}",
+              "raw": "{\r\n  \"montant\": 50,\r\n  \"fraisId\": \"{{fraisInscId}}\",\r\n  \"devise\": \"USD\",\r\n  \"matricule\": \"{{matriculeX}}\",\r\n  \"mode\": \"ESPECES\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -744,6 +744,7 @@
           "name": "15 - X : minerval 100 USD (sera corrige en 150)",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
@@ -751,20 +752,19 @@
                   "if (j) { pm.environment.set('pMinervalId', String(j.id)); }"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
             "method": "POST",
             "header": [
               {
-                "value": "application/json",
-                "key": "Content-Type"
+                "key": "Content-Type",
+                "value": "application/json"
               },
               {
-                "value": "px2-{{suffixe}}",
-                "key": "Idempotency-Key"
+                "key": "Idempotency-Key",
+                "value": "px2-{{suffixe}}"
               }
             ],
             "url": {
@@ -780,7 +780,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"devise\": \"USD\",\r\n  \"mode\": \"ESPECES\",\r\n  \"montant\": 100,\r\n  \"fraisId\": \"{{fraisMinervalId}}\",\r\n  \"matricule\": \"{{matriculeX}}\"\r\n}",
+              "raw": "{\r\n  \"montant\": 100,\r\n  \"fraisId\": \"{{fraisMinervalId}}\",\r\n  \"devise\": \"USD\",\r\n  \"matricule\": \"{{matriculeX}}\",\r\n  \"mode\": \"ESPECES\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -793,16 +793,17 @@
           "name": "16 - Un recu qui nest PAS celui de X",
           "event": [
             {
+              "listen": "prerequest",
               "script": {
                 "exec": [
                   "pm.environment.set('accessToken', pm.environment.get('sgacToken'));",
                   "pm.environment.set('accessExpireAt', String(Date.now() + 600000));"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "prerequest"
+              }
             },
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
@@ -810,8 +811,7 @@
                   "if (j) { var r = j.donnees.filter(function (x) { return x.contenu.etudiant.matricule !== pm.environment.get('matriculeX'); })[0]; pm.environment.set('recuAutreId', r.id); }"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
@@ -829,8 +829,8 @@
               ],
               "query": [
                 {
-                  "value": "50",
-                  "key": "limite"
+                  "key": "limite",
+                  "value": "50"
                 }
               ]
             }
@@ -845,6 +845,7 @@
           "name": "17 - La situation de X, SANS connexion",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
@@ -855,20 +856,19 @@
                   "pm.test('Le minerval : 100 payes sur 300, reste 200, avec ses tranches', function () { var f = function (c) { return j.frais.filter(function (x) { return x.categorie === c; })[0]; }; var m = f('MINERVAL'); pm.expect(m.total).to.eql('300.00'); pm.expect(m.paye).to.eql('100.00'); pm.expect(m.reste).to.eql('200.00'); pm.expect(m.tranches.length).to.be.at.least(1); pm.expect(m.tranches[0]).to.have.property('echeanceLe'); });",
                   "pm.test('Les deux paiements, chacun avec son numero de recu', function () { pm.expect(j.paiements.length).to.eql(2); var p = j.paiements.filter(function (x) { return x.montant === '100.00'; })[0]; pm.expect(p.devise).to.eql('USD'); pm.expect(p.mode).to.eql('ESPECES'); pm.expect(p.recu.numero).to.match(/^R-DM/); pm.expect(j.paiements.every(function (x) { return x.recu && x.recu.id; })).to.eql(true); });",
                   "pm.test('Dette, statut, pas de dette ancienne', function () { pm.expect(Number(j.totaux.resteUsd)).to.be.at.least(200); pm.expect(['A_PAYER', 'EN_RETARD']).to.include(j.statut); pm.expect(j.dettesAnterieures).to.eql([]); pm.expect(j.echeances).to.be.an('array'); });",
-                  "pm.test('Reponse minimale : ni la date de naissance, ni le telephone de letudiant', function () { var t = JSON.stringify(j); pm.expect(t).to.not.include('2005-04-20'); pm.expect(t).to.not.include('dateNaissance'); pm.expect(Object.keys(j.etudiant).sort()).to.eql(['matricule', 'nom']); });",
+                  "pm.test('Reponse minimale : ni la date de naissance, ni le telephone de letudiant', function () { var t = JSON.stringify(j); pm.expect(t).to.not.include('2005-04-20'); pm.expect(t).to.not.include('dateNaissance'); pm.expect(Object.keys(j.etudiant).sort()).to.eql(['matricule', 'nom', 'photoManquante', 'photoMiniatureUrl', 'photoUrl']); pm.expect(j.etudiant.photoManquante).to.eql(true); pm.expect(j.etudiant.photoUrl).to.eql(null); });",
                   "if (j) { pm.environment.set('anneeXId', String(j.annee.anneeId)); var p = j.paiements.filter(function (x) { return x.montant === '100.00'; })[0]; pm.environment.set('recuMinervalId', p.recu.id); pm.environment.set('recuMinervalNumero', p.recu.numero); }"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
             "method": "POST",
             "header": [
               {
-                "value": "application/json",
-                "key": "Content-Type"
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -886,7 +886,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"matricule\": \"{{matriculeX}}\"\r\n}",
+              "raw": "{\r\n  \"matricule\": \"{{matriculeX}}\",\r\n  \"dateNaissance\": \"2005-04-20\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -902,6 +902,7 @@
           "name": "18 - Meme situation avec lannee choisie",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
@@ -909,16 +910,15 @@
                   "pm.test('La bonne annee', function () { pm.expect(String(j.annee.anneeId)).to.eql(pm.environment.get('anneeXId')); });"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
             "method": "POST",
             "header": [
               {
-                "value": "application/json",
-                "key": "Content-Type"
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -952,31 +952,31 @@
           "name": "19 - Une annee qui nest pas celle de letudiant = 404",
           "event": [
             {
+              "listen": "prerequest",
               "script": {
                 "exec": [
                   "pm.environment.set('anneeInconnue', '999999');"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "prerequest"
+              }
             },
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
             "method": "POST",
             "header": [
               {
-                "value": "application/json",
-                "key": "Content-Type"
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -1010,15 +1010,16 @@
           "name": "20 - Le matricule en minuscules marche aussi",
           "event": [
             {
+              "listen": "prerequest",
               "script": {
                 "exec": [
                   "pm.environment.set('matriculeXMin', pm.environment.get('matriculeX').toLowerCase());"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "prerequest"
+              }
             },
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
@@ -1026,16 +1027,15 @@
                   "pm.test('Le meme etudiant', function () { pm.expect(j.etudiant.matricule).to.eql(pm.environment.get('matriculeX')); });"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
             "method": "POST",
             "header": [
               {
-                "value": "application/json",
-                "key": "Content-Type"
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -1053,7 +1053,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"matricule\": \"{{matriculeXMin}}\"\r\n}",
+              "raw": "{\r\n  \"matricule\": \"{{matriculeXMin}}\",\r\n  \"dateNaissance\": \"2005-04-20\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1074,6 +1074,7 @@
           "name": "21 - Date de naissance fausse = 401",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
@@ -1081,16 +1082,15 @@
                   "if (j) { pm.environment.set('msgEchec', j.message); }"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
             "method": "POST",
             "header": [
               {
-                "value": "application/json",
-                "key": "Content-Type"
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -1108,7 +1108,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"dateNaissance\": \"2005-04-21\",\r\n  \"matricule\": \"{{matriculeX}}\"\r\n}",
+              "raw": "{\r\n  \"matricule\": \"{{matriculeX}}\",\r\n  \"dateNaissance\": \"2005-04-21\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1124,6 +1124,7 @@
           "name": "22 - Matricule INCONNU = 401 avec EXACTEMENT le meme message",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
@@ -1131,16 +1132,15 @@
                   "pm.test('Aucune piste : meme message', function () { pm.expect(j.message).to.eql(pm.environment.get('msgEchec')); });"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
             "method": "POST",
             "header": [
               {
-                "value": "application/json",
-                "key": "Content-Type"
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -1158,7 +1158,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"matricule\": \"ZZ99999999\"\r\n}",
+              "raw": "{\r\n  \"matricule\": \"ZZ99999999\",\r\n  \"dateNaissance\": \"2005-04-20\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1174,22 +1174,22 @@
           "name": "23 - Date mal ecrite = 400",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
             "method": "POST",
             "header": [
               {
-                "value": "application/json",
-                "key": "Content-Type"
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -1207,7 +1207,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"dateNaissance\": \"20/04/2005\",\r\n  \"matricule\": \"{{matriculeX}}\"\r\n}",
+              "raw": "{\r\n  \"matricule\": \"{{matriculeX}}\",\r\n  \"dateNaissance\": \"20/04/2005\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1223,22 +1223,22 @@
           "name": "24 - Matricule mal forme = 400",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
             "method": "POST",
             "header": [
               {
-                "value": "application/json",
-                "key": "Content-Type"
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -1256,7 +1256,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"matricule\": \"a b\"\r\n}",
+              "raw": "{\r\n  \"matricule\": \"a b\",\r\n  \"dateNaissance\": \"2005-04-20\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1272,22 +1272,22 @@
           "name": "25 - Propriete inconnue = 400",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
             "method": "POST",
             "header": [
               {
-                "value": "application/json",
-                "key": "Content-Type"
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -1305,7 +1305,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"admin\": true,\r\n  \"matricule\": \"{{matriculeX}}\"\r\n}",
+              "raw": "{\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"matricule\": \"{{matriculeX}}\",\r\n  \"admin\": true\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1321,22 +1321,22 @@
           "name": "26 - Sans corps = 400",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
             "method": "POST",
             "header": [
               {
-                "value": "application/json",
-                "key": "Content-Type"
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -1375,22 +1375,22 @@
           "name": "27 - Y : tentative 1 avec une mauvaise date",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 401', function () { pm.response.to.have.status(401); });"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
             "method": "POST",
             "header": [
               {
-                "value": "application/json",
-                "key": "Content-Type"
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -1408,7 +1408,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "raw": "{\r\n  \"matricule\": \"{{matriculeY}}\",\r\n  \"dateNaissance\": \"2001-01-01\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1424,22 +1424,22 @@
           "name": "28 - Y : tentative 2 avec une mauvaise date",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 401', function () { pm.response.to.have.status(401); });"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
             "method": "POST",
             "header": [
               {
-                "value": "application/json",
-                "key": "Content-Type"
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -1457,7 +1457,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "raw": "{\r\n  \"matricule\": \"{{matriculeY}}\",\r\n  \"dateNaissance\": \"2001-01-01\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1473,22 +1473,22 @@
           "name": "29 - Y : tentative 3 avec une mauvaise date",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 401', function () { pm.response.to.have.status(401); });"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
             "method": "POST",
             "header": [
               {
-                "value": "application/json",
-                "key": "Content-Type"
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -1506,7 +1506,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "raw": "{\r\n  \"matricule\": \"{{matriculeY}}\",\r\n  \"dateNaissance\": \"2001-01-01\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1522,22 +1522,22 @@
           "name": "30 - Y : tentative 4 avec une mauvaise date",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 401', function () { pm.response.to.have.status(401); });"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
             "method": "POST",
             "header": [
               {
-                "value": "application/json",
-                "key": "Content-Type"
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -1555,7 +1555,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "raw": "{\r\n  \"matricule\": \"{{matriculeY}}\",\r\n  \"dateNaissance\": \"2001-01-01\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1571,22 +1571,22 @@
           "name": "31 - Y : tentative 5 avec une mauvaise date",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 401', function () { pm.response.to.have.status(401); });"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
             "method": "POST",
             "header": [
               {
-                "value": "application/json",
-                "key": "Content-Type"
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -1604,7 +1604,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "raw": "{\r\n  \"matricule\": \"{{matriculeY}}\",\r\n  \"dateNaissance\": \"2001-01-01\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1620,6 +1620,7 @@
           "name": "32 - Y : apres 5 echecs, MEME avec la bonne date = 401 (verrouille)",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
@@ -1627,16 +1628,15 @@
                   "pm.test('Toujours le meme message', function () { pm.expect(j.message).to.eql(pm.environment.get('msgEchec')); });"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
             "method": "POST",
             "header": [
               {
-                "value": "application/json",
-                "key": "Content-Type"
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -1654,7 +1654,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "raw": "{\r\n  \"matricule\": \"{{matriculeY}}\",\r\n  \"dateNaissance\": \"2005-04-20\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1670,22 +1670,22 @@
           "name": "33 - Y : la connexion etudiant est AUSSI verrouillee (meme compteur)",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 401', function () { pm.response.to.have.status(401); });"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
             "method": "POST",
             "header": [
               {
-                "value": "application/json",
-                "key": "Content-Type"
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -1702,7 +1702,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "raw": "{\r\n  \"matricule\": \"{{matriculeY}}\",\r\n  \"dateNaissance\": \"2005-04-20\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1718,22 +1718,22 @@
           "name": "34 - X nest pas affecte : sa situation reste accessible",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
             "method": "POST",
             "header": [
               {
-                "value": "application/json",
-                "key": "Content-Type"
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -1751,7 +1751,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"matricule\": \"{{matriculeX}}\"\r\n}",
+              "raw": "{\r\n  \"matricule\": \"{{matriculeX}}\",\r\n  \"dateNaissance\": \"2005-04-20\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1772,26 +1772,26 @@
           "name": "35 - Le recu de 100 USD de X, sans connexion",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
                   "pm.test('Le recu, sa mention, son etat valide', function () { pm.expect(j.numero).to.eql(pm.environment.get('recuMinervalNumero')); pm.expect(j.mention).to.eql('COPIE NUMÉRIQUE'); pm.expect(j.etat).to.eql('VALIDE'); pm.expect(j.remplace).to.eql(null); pm.expect(j.remplacePar).to.eql(null); pm.expect(j.motifAnnulation).to.eql(null); });",
                   "pm.test('Le contenu du recu (donnees a afficher), pour letudiant et le montant', function () { pm.expect(j.contenu.paiement.montant).to.eql('100.00'); pm.expect(j.contenu.etudiant.matricule).to.eql(pm.environment.get('matriculeX')); });",
-                  "pm.test('Un code de verification de 16 caracteres', function () { pm.expect(j.verification.code.length).to.eql(16); pm.expect(JSON.stringify(j)).to.not.include('photo'); });",
+                  "pm.test('Un code de verification de 16 caracteres', function () { pm.expect(j.verification.code.length).to.eql(16); pm.expect(j.photo).to.eql(null); pm.expect(j.institut.nom).to.be.a('string'); pm.expect(j.institut).to.have.property('logoUrl'); });",
                   "if (j) { pm.environment.set('codeAncien', j.verification.code); }"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
             "method": "POST",
             "header": [
               {
-                "value": "application/json",
-                "key": "Content-Type"
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -1810,7 +1810,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"matricule\": \"{{matriculeX}}\"\r\n}",
+              "raw": "{\r\n  \"matricule\": \"{{matriculeX}}\",\r\n  \"dateNaissance\": \"2005-04-20\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1826,22 +1826,22 @@
           "name": "36 - Le recu dun AUTRE etudiant = 404",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
             "method": "POST",
             "header": [
               {
-                "value": "application/json",
-                "key": "Content-Type"
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -1860,7 +1860,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"matricule\": \"{{matriculeX}}\"\r\n}",
+              "raw": "{\r\n  \"matricule\": \"{{matriculeX}}\",\r\n  \"dateNaissance\": \"2005-04-20\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1876,22 +1876,22 @@
           "name": "37 - Mauvaises identifiants = 401",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 401', function () { pm.response.to.have.status(401); });"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
             "method": "POST",
             "header": [
               {
-                "value": "application/json",
-                "key": "Content-Type"
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -1910,7 +1910,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"dateNaissance\": \"2005-04-21\",\r\n  \"matricule\": \"{{matriculeX}}\"\r\n}",
+              "raw": "{\r\n  \"matricule\": \"{{matriculeX}}\",\r\n  \"dateNaissance\": \"2005-04-21\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1926,22 +1926,22 @@
           "name": "38 - Identifiant de recu mal forme = 400",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
             "method": "POST",
             "header": [
               {
-                "value": "application/json",
-                "key": "Content-Type"
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -1960,7 +1960,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"matricule\": \"{{matriculeX}}\"\r\n}",
+              "raw": "{\r\n  \"matricule\": \"{{matriculeX}}\",\r\n  \"dateNaissance\": \"2005-04-20\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1981,6 +1981,7 @@
           "name": "39 - Verifier le recu avec son code : authentique",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
@@ -1990,8 +1991,7 @@
                   "pm.test('Page publique : mise en memoire de 30 secondes autorisee', function () { pm.expect(pm.response.headers.get('Cache-Control')).to.include('public'); });"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
@@ -2011,8 +2011,8 @@
               ],
               "query": [
                 {
-                  "value": "{{codeAncien}}",
-                  "key": "c"
+                  "key": "c",
+                  "value": "{{codeAncien}}"
                 }
               ]
             },
@@ -2025,6 +2025,7 @@
           "name": "40 - Un code FAUX = 404",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
@@ -2032,8 +2033,7 @@
                   "if (j) { pm.environment.set('msgVerif', j.message); }"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
@@ -2053,8 +2053,8 @@
               ],
               "query": [
                 {
-                  "value": "AAAAAAAAAAAAAAAA",
-                  "key": "c"
+                  "key": "c",
+                  "value": "AAAAAAAAAAAAAAAA"
                 }
               ]
             },
@@ -2067,6 +2067,7 @@
           "name": "41 - Un AUTRE numero avec ce code = 404, meme message",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
@@ -2074,8 +2075,7 @@
                   "pm.test('Meme message', function () { pm.expect(j.message).to.eql(pm.environment.get('msgVerif')); });"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
@@ -2095,8 +2095,8 @@
               ],
               "query": [
                 {
-                  "value": "{{codeAncien}}",
-                  "key": "c"
+                  "key": "c",
+                  "value": "{{codeAncien}}"
                 }
               ]
             },
@@ -2109,6 +2109,7 @@
           "name": "42 - Un numero mal ecrit = 404, meme message",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
@@ -2116,8 +2117,7 @@
                   "pm.test('Meme message', function () { pm.expect(j.message).to.eql(pm.environment.get('msgVerif')); });"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
@@ -2137,8 +2137,8 @@
               ],
               "query": [
                 {
-                  "value": "{{codeAncien}}",
-                  "key": "c"
+                  "key": "c",
+                  "value": "{{codeAncien}}"
                 }
               ]
             },
@@ -2151,14 +2151,14 @@
           "name": "43 - Sans code = 400",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
@@ -2186,14 +2186,14 @@
           "name": "44 - Un code de mauvaise longueur = 400",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 400', function () { pm.response.to.have.status(400); });"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
@@ -2213,8 +2213,8 @@
               ],
               "query": [
                 {
-                  "value": "court",
-                  "key": "c"
+                  "key": "c",
+                  "value": "court"
                 }
               ]
             },
@@ -2232,16 +2232,17 @@
           "name": "45 - Le Super Admin corrige le minerval : 100 devient 150",
           "event": [
             {
+              "listen": "prerequest",
               "script": {
                 "exec": [
                   "pm.environment.set('accessToken', pm.environment.get('saToken'));",
                   "pm.environment.set('accessExpireAt', String(Date.now() + 600000));"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "prerequest"
+              }
             },
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
@@ -2249,20 +2250,19 @@
                   "if (j) { pm.environment.set('recuNouveauId', j.resultat.nouveauRecu.id); pm.environment.set('recuNouveauNumero', j.resultat.nouveauRecu.numero); }"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
             "method": "POST",
             "header": [
               {
-                "value": "application/json",
-                "key": "Content-Type"
+                "key": "Content-Type",
+                "value": "application/json"
               },
               {
-                "value": "{{institutDemoId}}",
-                "key": "X-Institut-Id"
+                "key": "X-Institut-Id",
+                "value": "{{institutDemoId}}"
               }
             ],
             "url": {
@@ -2279,7 +2279,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"paiementId\": \"{{pMinervalId}}\",\r\n  \"remplacement\": {\r\n    \"montant\": 150\r\n  },\r\n  \"commentaire\": \"Montant reellement verse : 150 USD, confirme par le caissier\",\r\n  \"motif\": \"MONTANT\"\r\n}",
+              "raw": "{\r\n  \"commentaire\": \"Montant reellement verse : 150 USD, confirme par le caissier\",\r\n  \"remplacement\": {\r\n    \"montant\": 150\r\n  },\r\n  \"paiementId\": \"{{pMinervalId}}\",\r\n  \"motif\": \"MONTANT\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2292,6 +2292,7 @@
           "name": "46 - La situation de X : 150 payes, le paiement de 100 a disparu de la liste",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
@@ -2300,16 +2301,15 @@
                   "pm.test('Deux paiements valides : 50 et 150, avec le nouveau recu', function () { pm.expect(j.paiements.length).to.eql(2); var p = j.paiements.filter(function (x) { return x.montant === '150.00'; })[0]; pm.expect(p.recu.numero).to.eql(pm.environment.get('recuNouveauNumero')); pm.expect(j.paiements.some(function (x) { return x.montant === '100.00'; })).to.eql(false); });"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
             "method": "POST",
             "header": [
               {
-                "value": "application/json",
-                "key": "Content-Type"
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -2327,7 +2327,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"matricule\": \"{{matriculeX}}\"\r\n}",
+              "raw": "{\r\n  \"matricule\": \"{{matriculeX}}\",\r\n  \"dateNaissance\": \"2005-04-20\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2343,6 +2343,7 @@
           "name": "47 - LANCIEN recu : remplace par le nouveau, motif de la correction",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
@@ -2350,16 +2351,15 @@
                   "pm.test('Etat REMPLACE, lien vers le nouveau recu, motif', function () { pm.expect(j.etat).to.eql('REMPLACE'); pm.expect(j.remplacePar).to.eql(pm.environment.get('recuNouveauNumero')); pm.expect(j.remplace).to.eql(null); pm.expect(j.motifAnnulation).to.include('Correction'); });"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
             "method": "POST",
             "header": [
               {
-                "value": "application/json",
-                "key": "Content-Type"
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -2378,7 +2378,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"matricule\": \"{{matriculeX}}\"\r\n}",
+              "raw": "{\r\n  \"matricule\": \"{{matriculeX}}\",\r\n  \"dateNaissance\": \"2005-04-20\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2394,6 +2394,7 @@
           "name": "48 - Verification publique de lANCIEN recu : remplace par R-...",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
@@ -2401,8 +2402,7 @@
                   "pm.test('Etat REMPLACE et numero du remplacant', function () { pm.expect(j.etat).to.eql('REMPLACE'); pm.expect(j.remplacePar).to.eql(pm.environment.get('recuNouveauNumero')); pm.expect(j.montant).to.eql('100.00'); });"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
@@ -2422,8 +2422,8 @@
               ],
               "query": [
                 {
-                  "value": "{{codeAncien}}",
-                  "key": "c"
+                  "key": "c",
+                  "value": "{{codeAncien}}"
                 }
               ]
             },
@@ -2436,6 +2436,7 @@
           "name": "49 - Le NOUVEAU recu : valide, il remplace lancien",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
@@ -2444,16 +2445,15 @@
                   "if (j) { pm.environment.set('codeNouveau', j.verification.code); }"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
             "method": "POST",
             "header": [
               {
-                "value": "application/json",
-                "key": "Content-Type"
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -2472,7 +2472,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"matricule\": \"{{matriculeX}}\"\r\n}",
+              "raw": "{\r\n  \"matricule\": \"{{matriculeX}}\",\r\n  \"dateNaissance\": \"2005-04-20\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2488,6 +2488,7 @@
           "name": "50 - Verification publique du NOUVEAU recu",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
@@ -2495,8 +2496,7 @@
                   "pm.test('Valide, il remplace lancien', function () { pm.expect(j.etat).to.eql('VALIDE'); pm.expect(j.remplace).to.eql(pm.environment.get('recuMinervalNumero')); pm.expect(j.montant).to.eql('150.00'); });"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
@@ -2516,8 +2516,8 @@
               ],
               "query": [
                 {
-                  "value": "{{codeNouveau}}",
-                  "key": "c"
+                  "key": "c",
+                  "value": "{{codeNouveau}}"
                 }
               ]
             },
@@ -2535,6 +2535,7 @@
           "name": "51 - Connexion de X (matricule + date de naissance)",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
@@ -2542,16 +2543,15 @@
                   "if (j) { pm.environment.set('etudiantToken', j.jetonAcces); pm.environment.set('etudiantExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
             "method": "POST",
             "header": [
               {
-                "value": "application/json",
-                "key": "Content-Type"
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -2568,7 +2568,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"matricule\": \"{{matriculeX}}\"\r\n}",
+              "raw": "{\r\n  \"matricule\": \"{{matriculeX}}\",\r\n  \"dateNaissance\": \"2005-04-20\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2581,28 +2581,28 @@
           }
         },
         {
-          "name": "52 - Mes finances : les memes chiffres que le portail public",
+          "name": "52 - SANS photo de profil : pas de finances = 403 PHOTO_REQUISE",
           "event": [
             {
+              "listen": "prerequest",
               "script": {
                 "exec": [
                   "pm.environment.set('accessToken', pm.environment.get('etudiantToken'));",
                   "pm.environment.set('accessExpireAt', String(Date.now() + 600000));"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "prerequest"
+              }
             },
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
-                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
-                  "pm.test('Pas de mise en memoire, minerval a 150', function () { var f = function (c) { return j.frais.filter(function (x) { return x.categorie === c; })[0]; }; pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'); var m = f('MINERVAL'); pm.expect(m.paye).to.eql('150.00'); pm.expect(m.reste).to.eql('150.00'); pm.expect(j.etudiant.matricule).to.eql(pm.environment.get('matriculeX')); });"
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });",
+                  "pm.test('Le code PHOTO_REQUISE : le front affiche lecran de la photo', function () { pm.expect(j.code).to.eql('PHOTO_REQUISE'); pm.expect(j.message).to.include('photo'); });"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
@@ -2623,93 +2623,18 @@
           }
         },
         {
-          "name": "53 - Mes finances pour une annee choisie",
+          "name": "53 - SANS photo : pas de recu non plus = 403 PHOTO_REQUISE",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
-                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
-                  "pm.test('La bonne annee', function () { pm.expect(String(j.annee.anneeId)).to.eql(pm.environment.get('anneeXId')); });"
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });",
+                  "pm.test('PHOTO_REQUISE', function () { pm.expect(j.code).to.eql('PHOTO_REQUISE'); });"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/etudiant/finances?anneeId={{anneeXId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "etudiant",
-                "finances"
-              ],
-              "query": [
-                {
-                  "value": "{{anneeXId}}",
-                  "key": "anneeId"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "name": "54 - Une annee qui nest pas la mienne = 404",
-          "event": [
-            {
-              "script": {
-                "exec": [
-                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
-                  "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
-                ],
-                "type": "text/javascript"
-              },
-              "listen": "test"
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/etudiant/finances?anneeId=999999",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "etudiant",
-                "finances"
-              ],
-              "query": [
-                {
-                  "value": "999999",
-                  "key": "anneeId"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "name": "55 - Mon recu numerique",
-          "event": [
-            {
-              "script": {
-                "exec": [
-                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
-                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
-                  "pm.test('Valide, 150 USD', function () { pm.expect(j.etat).to.eql('VALIDE'); pm.expect(j.numero).to.eql(pm.environment.get('recuNouveauNumero')); pm.expect(j.contenu.paiement.montant).to.eql('150.00'); });"
-                ],
-                "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
@@ -2731,17 +2656,200 @@
           }
         },
         {
-          "name": "56 - Le recu dun autre etudiant = 404",
+          "name": "54 - Letudiant envoie sa photo de profil",
           "event": [
             {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/etudiant/profil/photo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "etudiant",
+                "profil",
+                "photo"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "src": "fichiers-test/photo-test.png",
+                  "type": "file",
+                  "key": "fichier"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "55 - AVEC la photo : mes finances, les memes chiffres que le portail public",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Pas de mise en memoire, minerval a 150, ma photo et le logo', function () { var f = function (c) { return j.frais.filter(function (x) { return x.categorie === c; })[0]; }; pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'); var m = f('MINERVAL'); pm.expect(m.paye).to.eql('150.00'); pm.expect(m.reste).to.eql('150.00'); pm.expect(j.etudiant.matricule).to.eql(pm.environment.get('matriculeX')); pm.expect(j.etudiant.photoManquante).to.eql(false); pm.expect(j.etudiant.photoUrl).to.include('/s--'); pm.expect(j.etudiant.photoMiniatureUrl).to.be.a('string'); pm.expect(j.institut).to.have.property('logoUrl'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/etudiant/finances",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "etudiant",
+                "finances"
+              ]
+            }
+          }
+        },
+        {
+          "name": "56 - Mes finances pour une annee choisie",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('La bonne annee', function () { pm.expect(String(j.annee.anneeId)).to.eql(pm.environment.get('anneeXId')); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/etudiant/finances?anneeId={{anneeXId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "etudiant",
+                "finances"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeXId}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "57 - Une annee qui nest pas la mienne = 404",
+          "event": [
+            {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/etudiant/finances?anneeId=999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "etudiant",
+                "finances"
+              ],
+              "query": [
+                {
+                  "key": "anneeId",
+                  "value": "999999"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "58 - Mon recu numerique, avec le logo et ma photo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Valide, 150 USD', function () { pm.expect(j.etat).to.eql('VALIDE'); pm.expect(j.numero).to.eql(pm.environment.get('recuNouveauNumero')); pm.expect(j.contenu.paiement.montant).to.eql('150.00'); });",
+                  "pm.test('Le logo de linstitut et ma photo (adresses signees)', function () { pm.expect(j.institut.nom).to.be.a('string'); pm.expect(j.photo.url).to.include('/s--'); pm.expect(j.photo.miniature).to.be.a('string'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/etudiant/recus/{{recuNouveauId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "etudiant",
+                "recus",
+                "{{recuNouveauId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "59 - Le recu dun autre etudiant = 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 404', function () { pm.response.to.have.status(404); });"
+                ],
+                "type": "text/javascript"
+              }
             }
           ],
           "request": {
@@ -2763,27 +2871,28 @@
           }
         },
         {
-          "name": "57 - Le personnel ne passe pas par lespace etudiant = 403",
+          "name": "60 - Le personnel ne passe pas par lespace etudiant = 403",
           "event": [
             {
+              "listen": "prerequest",
               "script": {
                 "exec": [
                   "pm.environment.set('accessToken', pm.environment.get('sgacToken'));",
                   "pm.environment.set('accessExpireAt', String(Date.now() + 600000));"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "prerequest"
+              }
             },
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
-                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });"
+                  "pm.test('Statut HTTP 403', function () { pm.response.to.have.status(403); });",
+                  "pm.test('Ce nest PAS un refus pour photo manquante', function () { pm.expect(j.code).to.eql(undefined); });"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
@@ -2804,17 +2913,17 @@
           }
         },
         {
-          "name": "58 - Sans jeton = 401",
+          "name": "61 - Sans jeton = 401",
           "event": [
             {
+              "listen": "test",
               "script": {
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 401', function () { pm.response.to.have.status(401); });"
                 ],
                 "type": "text/javascript"
-              },
-              "listen": "test"
+              }
             }
           ],
           "request": {
@@ -2830,6 +2939,149 @@
                 "v1",
                 "etudiant",
                 "finances"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "62 - Le portail PUBLIC montre maintenant la photo et ne signale plus de manque",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Photo presente, adresse signee, miniature', function () { pm.expect(j.etudiant.photoManquante).to.eql(false); pm.expect(j.etudiant.photoUrl).to.include('/s--'); pm.expect(j.etudiant.photoMiniatureUrl).to.be.a('string'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"matricule\": \"{{matriculeX}}\",\r\n  \"dateNaissance\": \"2005-04-20\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "63 - Le recu numerique PUBLIC porte aussi la photo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Photo et logo', function () { pm.expect(j.photo.url).to.include('/s--'); pm.expect(j.institut.nom).to.be.a('string'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/recus/{{recuNouveauId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "recus",
+                "{{recuNouveauId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"matricule\": \"{{matriculeX}}\",\r\n  \"dateNaissance\": \"2005-04-20\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "64 - La verification publique reste SANS photo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Aucune image dans cette page ouverte a tous', function () { pm.expect(JSON.stringify(j)).to.not.include('cloudinary'); pm.expect(JSON.stringify(j)).to.not.include('photo'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/verification/{{recuNouveauNumero}}?c={{codeNouveau}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "verification",
+                "{{recuNouveauNumero}}"
+              ],
+              "query": [
+                {
+                  "key": "c",
+                  "value": "{{codeNouveau}}"
+                }
               ]
             },
             "auth": {

@@ -92,7 +92,7 @@ $lot += Req 'B. Portail public' (Titre 'La situation de X, SANS connexion') POST
         (T-Verif 'Le minerval : 100 payes sur 300, reste 200, avec ses tranches' ($trouver + " var m = f('MINERVAL'); pm.expect(m.total).to.eql('300.00'); pm.expect(m.paye).to.eql('100.00'); pm.expect(m.reste).to.eql('200.00'); pm.expect(m.tranches.length).to.be.at.least(1); pm.expect(m.tranches[0]).to.have.property('echeanceLe');")),
         (T-Verif 'Les deux paiements, chacun avec son numero de recu' "pm.expect(j.paiements.length).to.eql(2); var p = j.paiements.filter(function (x) { return x.montant === '100.00'; })[0]; pm.expect(p.devise).to.eql('USD'); pm.expect(p.mode).to.eql('ESPECES'); pm.expect(p.recu.numero).to.match(/^R-DM/); pm.expect(j.paiements.every(function (x) { return x.recu && x.recu.id; })).to.eql(true);"),
         (T-Verif 'Dette, statut, pas de dette ancienne' "pm.expect(Number(j.totaux.resteUsd)).to.be.at.least(200); pm.expect(['A_PAYER', 'EN_RETARD']).to.include(j.statut); pm.expect(j.dettesAnterieures).to.eql([]); pm.expect(j.echeances).to.be.an('array');"),
-        (T-Verif 'Reponse minimale : ni la date de naissance, ni le telephone de letudiant' "var t = JSON.stringify(j); pm.expect(t).to.not.include('2005-04-20'); pm.expect(t).to.not.include('dateNaissance'); pm.expect(Object.keys(j.etudiant).sort()).to.eql(['matricule', 'nom']);"),
+        (T-Verif 'Reponse minimale : ni la date de naissance, ni le telephone de letudiant' "var t = JSON.stringify(j); pm.expect(t).to.not.include('2005-04-20'); pm.expect(t).to.not.include('dateNaissance'); pm.expect(Object.keys(j.etudiant).sort()).to.eql(['matricule', 'nom', 'photoManquante', 'photoMiniatureUrl', 'photoUrl']); pm.expect(j.etudiant.photoManquante).to.eql(true); pm.expect(j.etudiant.photoUrl).to.eql(null);"),
         "if (j) { pm.environment.set('anneeXId', String(j.annee.anneeId)); var p = j.paiements.filter(function (x) { return x.montant === '100.00'; })[0]; pm.environment.set('recuMinervalId', p.recu.id); pm.environment.set('recuMinervalNumero', p.recu.numero); }"
     )
 $lot += Req 'B. Portail public' (Titre 'Meme situation avec lannee choisie') POST '/api/v1/public/portail/situation' -SansAuth -Corps (IdentAnnee 'X' 'anneeXId') `
@@ -129,7 +129,7 @@ $lot += Req 'E. Recu numerique' (Titre 'Le recu de 100 USD de X, sans connexion'
         (T-Statut 200),
         (T-Verif 'Le recu, sa mention, son etat valide' "pm.expect(j.numero).to.eql(pm.environment.get('recuMinervalNumero')); pm.expect(j.mention).to.eql('COPIE NUMÉRIQUE'); pm.expect(j.etat).to.eql('VALIDE'); pm.expect(j.remplace).to.eql(null); pm.expect(j.remplacePar).to.eql(null); pm.expect(j.motifAnnulation).to.eql(null);"),
         (T-Verif 'Le contenu du recu (donnees a afficher), pour letudiant et le montant' "pm.expect(j.contenu.paiement.montant).to.eql('100.00'); pm.expect(j.contenu.etudiant.matricule).to.eql(pm.environment.get('matriculeX'));"),
-        (T-Verif 'Un code de verification de 16 caracteres' "pm.expect(j.verification.code.length).to.eql(16); pm.expect(JSON.stringify(j)).to.not.include('photo');"),
+        (T-Verif 'Un code de verification de 16 caracteres' "pm.expect(j.verification.code.length).to.eql(16); pm.expect(j.photo).to.eql(null); pm.expect(j.institut.nom).to.be.a('string'); pm.expect(j.institut).to.have.property('logoUrl');"),
         "if (j) { pm.environment.set('codeAncien', j.verification.code); }"
     )
 $lot += Req 'E. Recu numerique' (Titre 'Le recu dun AUTRE etudiant = 404') POST '/api/v1/public/portail/recus/{{recuAutreId}}' -SansAuth -Corps (Ident 'X') -Tests @( (T-Statut 404) )
@@ -183,27 +183,47 @@ $lot += Req 'G. Apres une correction' (Titre 'Le NOUVEAU recu : valide, il rempl
 $lot += Req 'G. Apres une correction' (Titre 'Verification publique du NOUVEAU recu') GET '/api/v1/public/verification/{{recuNouveauNumero}}?c={{codeNouveau}}' -SansAuth `
     -Tests @( (T-Statut 200), (T-Verif 'Valide, il remplace lancien' "pm.expect(j.etat).to.eql('VALIDE'); pm.expect(j.remplace).to.eql(pm.environment.get('recuMinervalNumero')); pm.expect(j.montant).to.eql('150.00');") )
 
-# ---------- H. L'ESPACE ETUDIANT CONNECTE ----------
+# ---------- H. L'ESPACE ETUDIANT CONNECTE : LA PHOTO DE PROFIL EST OBLIGATOIRE ----------
 $lot += Req 'H. Espace connecte' (Titre 'Connexion de X (matricule + date de naissance)') POST '/api/v1/auth/connexion-etudiant' -SansAuth `
     -Corps @{ matricule = '{{matriculeX}}'; dateNaissance = $naiss } `
     -Tests @(
         (T-Statut 200),
         "if (j) { pm.environment.set('etudiantToken', j.jetonAcces); pm.environment.set('etudiantExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
     )
-$lot += Req 'H. Espace connecte' (Titre 'Mes finances : les memes chiffres que le portail public') GET '/api/v1/etudiant/finances' `
+$lot += Req 'H. Espace connecte' (Titre 'SANS photo de profil : pas de finances = 403 PHOTO_REQUISE') GET '/api/v1/etudiant/finances' `
     -Avant (Restaurer 'etudiant') `
+    -Tests @( (T-Statut 403), (T-Verif 'Le code PHOTO_REQUISE : le front affiche lecran de la photo' "pm.expect(j.code).to.eql('PHOTO_REQUISE'); pm.expect(j.message).to.include('photo');") )
+$lot += Req 'H. Espace connecte' (Titre 'SANS photo : pas de recu non plus = 403 PHOTO_REQUISE') GET '/api/v1/etudiant/recus/{{recuNouveauId}}' `
+    -Tests @( (T-Statut 403), (T-Verif 'PHOTO_REQUISE' "pm.expect(j.code).to.eql('PHOTO_REQUISE');") )
+$lot += Req 'H. Espace connecte' (Titre 'Letudiant envoie sa photo de profil') PUT '/api/v1/etudiant/profil/photo' `
+    -Fichier @{ champ = 'fichier'; chemin = 'fichiers-test/photo-test.png' } `
+    -Tests @( (T-Statut 200) )
+$lot += Req 'H. Espace connecte' (Titre 'AVEC la photo : mes finances, les memes chiffres que le portail public') GET '/api/v1/etudiant/finances' `
     -Tests @(
         (T-Statut 200),
-        (T-Verif 'Pas de mise en memoire, minerval a 150' ($trouver + " pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'); var m = f('MINERVAL'); pm.expect(m.paye).to.eql('150.00'); pm.expect(m.reste).to.eql('150.00'); pm.expect(j.etudiant.matricule).to.eql(pm.environment.get('matriculeX'));"))
+        (T-Verif 'Pas de mise en memoire, minerval a 150, ma photo et le logo' ($trouver + " pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'); var m = f('MINERVAL'); pm.expect(m.paye).to.eql('150.00'); pm.expect(m.reste).to.eql('150.00'); pm.expect(j.etudiant.matricule).to.eql(pm.environment.get('matriculeX')); pm.expect(j.etudiant.photoManquante).to.eql(false); pm.expect(j.etudiant.photoUrl).to.include('/s--'); pm.expect(j.etudiant.photoMiniatureUrl).to.be.a('string'); pm.expect(j.institut).to.have.property('logoUrl');"))
     )
 $lot += Req 'H. Espace connecte' (Titre 'Mes finances pour une annee choisie') GET '/api/v1/etudiant/finances?anneeId={{anneeXId}}' `
     -Tests @( (T-Statut 200), (T-Verif 'La bonne annee' "pm.expect(String(j.annee.anneeId)).to.eql(pm.environment.get('anneeXId'));") )
 $lot += Req 'H. Espace connecte' (Titre 'Une annee qui nest pas la mienne = 404') GET '/api/v1/etudiant/finances?anneeId=999999' -Tests @( (T-Statut 404) )
-$lot += Req 'H. Espace connecte' (Titre 'Mon recu numerique') GET '/api/v1/etudiant/recus/{{recuNouveauId}}' `
-    -Tests @( (T-Statut 200), (T-Verif 'Valide, 150 USD' "pm.expect(j.etat).to.eql('VALIDE'); pm.expect(j.numero).to.eql(pm.environment.get('recuNouveauNumero')); pm.expect(j.contenu.paiement.montant).to.eql('150.00');") )
+$lot += Req 'H. Espace connecte' (Titre 'Mon recu numerique, avec le logo et ma photo') GET '/api/v1/etudiant/recus/{{recuNouveauId}}' `
+    -Tests @(
+        (T-Statut 200),
+        (T-Verif 'Valide, 150 USD' "pm.expect(j.etat).to.eql('VALIDE'); pm.expect(j.numero).to.eql(pm.environment.get('recuNouveauNumero')); pm.expect(j.contenu.paiement.montant).to.eql('150.00');"),
+        (T-Verif 'Le logo de linstitut et ma photo (adresses signees)' "pm.expect(j.institut.nom).to.be.a('string'); pm.expect(j.photo.url).to.include('/s--'); pm.expect(j.photo.miniature).to.be.a('string');")
+    )
 $lot += Req 'H. Espace connecte' (Titre 'Le recu dun autre etudiant = 404') GET '/api/v1/etudiant/recus/{{recuAutreId}}' -Tests @( (T-Statut 404) )
-$lot += Req 'H. Espace connecte' (Titre 'Le personnel ne passe pas par lespace etudiant = 403') GET '/api/v1/etudiant/finances' -Avant (Restaurer 'sgac') -Tests @( (T-Statut 403) )
+$lot += Req 'H. Espace connecte' (Titre 'Le personnel ne passe pas par lespace etudiant = 403') GET '/api/v1/etudiant/finances' -Avant (Restaurer 'sgac') `
+    -Tests @( (T-Statut 403), (T-Verif 'Ce nest PAS un refus pour photo manquante' "pm.expect(j.code).to.eql(undefined);") )
 $lot += Req 'H. Espace connecte' (Titre 'Sans jeton = 401') GET '/api/v1/etudiant/finances' -SansAuth -Tests @( (T-Statut 401) )
-
+$lot += Req 'H. Espace connecte' (Titre 'Le portail PUBLIC montre maintenant la photo et ne signale plus de manque') POST '/api/v1/public/portail/situation' -SansAuth -Corps (Ident 'X') `
+    -Tests @(
+        (T-Statut 200),
+        (T-Verif 'Photo presente, adresse signee, miniature' "pm.expect(j.etudiant.photoManquante).to.eql(false); pm.expect(j.etudiant.photoUrl).to.include('/s--'); pm.expect(j.etudiant.photoMiniatureUrl).to.be.a('string');")
+    )
+$lot += Req 'H. Espace connecte' (Titre 'Le recu numerique PUBLIC porte aussi la photo') POST '/api/v1/public/portail/recus/{{recuNouveauId}}' -SansAuth -Corps (Ident 'X') `
+    -Tests @( (T-Statut 200), (T-Verif 'Photo et logo' "pm.expect(j.photo.url).to.include('/s--'); pm.expect(j.institut.nom).to.be.a('string');") )
+$lot += Req 'H. Espace connecte' (Titre 'La verification publique reste SANS photo') GET '/api/v1/public/verification/{{recuNouveauNumero}}?c={{codeNouveau}}' -SansAuth `
+    -Tests @( (T-Statut 200), (T-Verif 'Aucune image dans cette page ouverte a tous' "pm.expect(JSON.stringify(j)).to.not.include('cloudinary'); pm.expect(JSON.stringify(j)).to.not.include('photo');") )
 Write-Host ("Requetes dans la collection : {0}" -f $lot.Count) -ForegroundColor Cyan
 Nouvelle-CollectionPostman -Nom 'ESSAP - Tests B9a (portail etudiant)' -Requetes $lot -Sortie 'postman/B9a-Portail.postman_collection.json'

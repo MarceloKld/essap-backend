@@ -15,7 +15,7 @@ function Lire-Jeton($valeur) {
 
 $json = Join-Path ([System.IO.Path]::GetTempPath()) 'newman-resultat.json'
 if (Test-Path $json) { Remove-Item $json -Force }
-$null = npx --yes newman run $Collection --environment postman/env-local.json --reporters json --reporter-json-export $json --color off 2>&1
+$null = npx --yes newman run $Collection --environment postman/env-local.json --working-dir postman --reporters json --reporter-json-export $json --color off 2>&1
 if (-not (Test-Path $json)) { Write-Host "Newman n'a produit aucun resultat." -ForegroundColor Red; return }
 
 $run = (Get-Content $json -Raw | ConvertFrom-Json -Depth 100).run

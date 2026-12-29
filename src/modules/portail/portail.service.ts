@@ -8,6 +8,7 @@ import { dateDuJour } from '../paiements/calculs-paiement.js';
 import { DettesService } from '../parcours/dettes.service.js';
 import { choisirAnnee, etatDuRecu, initiales, masquerMatricule, prochainesEcheances, statutPortail } from './calculs-portail.js';
 import { VerificationRecuService } from './verification-recu.service.js';
+import { urlPhotoSignee } from '../medias/urls-medias.js';
 
 /** Le même message dans TOUS les cas d'échec : l'étudiant et le visiteur ne peuvent pas deviner pourquoi. */
 const MESSAGE_ECHEC = 'Matricule ou date de naissance incorrect, ou compte temporairement verrouillé.';
@@ -79,7 +80,7 @@ export class PortailService {
   async situation(identite: Identite, anneeDemandee?: number) {
     const { etudiantId, institutId } = identite;
     const [etudiant, institut, inscriptions] = await Promise.all([
-      this.prisma.etudiant.findFirst({ where: { id: etudiantId, institutId }, select: { matricule: true, nom: true, postnom: true, prenom: true } }),
+      this.prisma.etudiant.findFirst({ where: { id: etudiantId, institutId }, select: { matricule: true, nom: true, postnom: true, prenom: true, photoCle: true } }),
       this.prisma.institut.findFirst({ where: { id: institutId }, select: { code: true, nom: true, sigle: true, logoUrl: true, adresse: true, telephone: true, telephone2: true } }),
       this.prisma.inscription.findMany({
         where: { etudiantId, institutId, annuleeLe: null },
@@ -99,7 +100,14 @@ export class PortailService {
     const entete = {
       genereLe: new Date().toISOString(),
       institut,
-      etudiant: { matricule: etudiant.matricule, nom: nomComplet(etudiant) },
+      etudiant: {
+        matricule: etudiant.matricule,
+        nom: nomComplet(etudiant),
+        // La photo vient de Cloudinary : le navigateur la télécharge DIRECTEMENT, notre serveur ne la transporte pas (aucun quota consommé)
+        photoUrl: etudiant.photoCle ? urlPhotoSignee(etudiant.photoCle, 'normale') : null,
+        photoMiniatureUrl: etudiant.photoCle ? urlPhotoSignee(etudiant.photoCle, 'miniature') : null,
+        photoManquante: etudiant.photoCle === null,
+      },
       annees: annees.map((a) => ({ anneeId: a.anneeId, annee: a.annee, estActive: a.estActive, estCloturee: a.estCloturee, classe: a.classe.code })),
     };
 
@@ -179,7 +187,13 @@ export class PortailService {
       where: { id: recuId, paiement: { etudiantId: identite.etudiantId, institutId: identite.institutId } }, // un étudiant ne lit QUE ses reçus
       select: {
         numero: true, snapshot: true,
-        paiement: { select: { statut: true, motifAnnulation: true } },
+        paiement: {
+          select: {
+            statut: true, motifAnnulation: true,
+            institut: { select: { nom: true, sigle: true, logoUrl: true } },
+            etudiant: { select: { photoCle: true } },
+          },
+        },
         remplace: { select: { numero: true } },
         remplacePar: { select: { numero: true } },
       },
@@ -193,6 +207,11 @@ export class PortailService {
       remplace: r.remplace ? r.remplace.numero : null,
       remplacePar: r.remplacePar ? r.remplacePar.numero : null,
       verification: { code: this.verification.coder(r.numero) },
+      // Le logo et la photo de l'étudiant : des adresses (le navigateur les télécharge chez Cloudinary)
+      institut: { nom: r.paiement.institut.nom, sigle: r.paiement.institut.sigle, logoUrl: r.paiement.institut.logoUrl },
+      photo: r.paiement.etudiant.photoCle
+        ? { url: urlPhotoSignee(r.paiement.etudiant.photoCle, 'normale'), miniature: urlPhotoSignee(r.paiement.etudiant.photoCle, 'miniature') }
+        : null,
       contenu: r.snapshot,
     };
   }
