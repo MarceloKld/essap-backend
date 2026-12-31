@@ -1225,6 +1225,10 @@
               {
                 "key": "If-None-Match",
                 "value": "{{etag1}}"
+              },
+              {
+                "key": "Cache-Control",
+                "value": "max-age=0"
               }
             ],
             "url": {
@@ -1330,6 +1334,10 @@
               {
                 "key": "If-None-Match",
                 "value": "{{etag1}}"
+              },
+              {
+                "key": "Cache-Control",
+                "value": "max-age=0"
               }
             ],
             "url": {
@@ -1466,6 +1474,10 @@
               {
                 "key": "If-None-Match",
                 "value": "{{etagV}}"
+              },
+              {
+                "key": "Cache-Control",
+                "value": "max-age=0"
               }
             ],
             "url": {

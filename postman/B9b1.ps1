@@ -113,12 +113,12 @@ $lot += Req 'C. ETag et espace connecte' (Titre 'Mes finances : 200 avec un ETag
         (T-Verif 'ETag present, private et no-cache (et non plus no-store)' "var cc = pm.response.headers.get('Cache-Control'); pm.expect(cc).to.include('private'); pm.expect(cc).to.include('no-cache'); pm.expect(cc).to.not.include('no-store'); pm.expect(pm.response.headers.get('ETag')).to.match(/^W\/./);"),
         "pm.environment.set('etag1', pm.response.headers.get('ETag'));"
     )
-$lot += Req 'C. ETag et espace connecte' (Titre 'Avec le MEME ETag : 304, sans corps') GET '/api/v1/etudiant/finances' -Entetes @{ 'If-None-Match' = '{{etag1}}' } `
+$lot += Req 'C. ETag et espace connecte' (Titre 'Avec le MEME ETag : 304, sans corps') GET '/api/v1/etudiant/finances' -Entetes @{ 'If-None-Match' = '{{etag1}}'; 'Cache-Control' = 'max-age=0' } `
     -Tests @( (T-Statut 304), (T-Verif 'Aucun corps' "pm.expect(pm.response.text()).to.eql('');") )
 $lot += Req 'C. ETag et espace connecte' (Titre 'Le Budget enregistre encore 50 USD pour X') POST '/api/v1/paiements' -Entetes (Cle 'cx4') `
     -Avant (Restaurer 'budget') -Corps @{ matricule = '{{matriculeX}}'; fraisId = '{{fraisMinervalId}}'; montant = 50; devise = 'USD'; mode = 'ESPECES' } -Tests @( (T-Statut 201) )
 $lot += Req 'C. ETag et espace connecte' (Titre 'Avec LANCIEN ETag : 200, les nouvelles donnees et un nouvel ETag') GET '/api/v1/etudiant/finances' `
-    -Avant (Restaurer 'etudiant') -Entetes @{ 'If-None-Match' = '{{etag1}}' } `
+    -Avant (Restaurer 'etudiant') -Entetes @{ 'If-None-Match' = '{{etag1}}'; 'Cache-Control' = 'max-age=0' } `
     -Tests @(
         (T-Statut 200),
         (T-Verif 'Minerval paye : 200, ETag different' ($trouver + " pm.expect(f('MINERVAL').paye).to.eql('200.00'); pm.expect(pm.response.headers.get('ETag')).to.not.eql(pm.environment.get('etag1'));"))
@@ -133,7 +133,7 @@ $lot += Req 'D. Verification publique' (Titre 'Verification : mise en memoire de
         (T-Verif 'Cache-Control public et ETag' "pm.expect(pm.response.headers.get('Cache-Control')).to.include('public'); pm.expect(pm.response.headers.get('ETag')).to.match(/^W\/./);"),
         "pm.environment.set('etagV', pm.response.headers.get('ETag'));"
     )
-$lot += Req 'D. Verification publique' (Titre 'Meme ETag : 304 sans corps') GET '/api/v1/public/verification/{{recuXNumero}}?c={{codeX}}' -SansAuth -Entetes @{ 'If-None-Match' = '{{etagV}}' } `
+$lot += Req 'D. Verification publique' (Titre 'Meme ETag : 304 sans corps') GET '/api/v1/public/verification/{{recuXNumero}}?c={{codeX}}' -SansAuth -Entetes @{ 'If-None-Match' = '{{etagV}}'; 'Cache-Control' = 'max-age=0' } `
     -Tests @( (T-Statut 304), (T-Verif 'Aucun corps' "pm.expect(pm.response.text()).to.eql('');") )
 
 # ---------- E. LES LIMITES : UNE RAFALE ----------

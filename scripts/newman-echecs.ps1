@@ -13,6 +13,14 @@ function Lire-Jeton($valeur) {
     try { return [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($b)) } catch { return '(illisible)' }
 }
 
+# Le serveur doit repondre AVANT de lancer la collection (il redemarre apres chaque modification du code)
+$pret = $false
+for ($essai = 1; $essai -le 30; $essai++) {
+    try { if ((Invoke-RestMethod 'http://localhost:4000/api/v1/sante' -TimeoutSec 3).statut -eq 'ok') { $pret = $true; break } } catch { }
+    if ($essai -eq 1) { Write-Host 'En attente du serveur...' -ForegroundColor Yellow }
+    Start-Sleep -Seconds 2
+}
+if (-not $pret) { Write-Host 'Le serveur ne repond pas apres 60 secondes : regardez son terminal (erreur au demarrage ?).' -ForegroundColor Red; return }
 $json = Join-Path ([System.IO.Path]::GetTempPath()) 'newman-resultat.json'
 if (Test-Path $json) { Remove-Item $json -Force }
 $null = npx --yes newman run $Collection --environment postman/env-local.json --working-dir postman --reporters json --reporter-json-export $json --color off 2>&1
@@ -39,7 +47,7 @@ if ($echecs.Count -eq 0) { Write-Host 'Aucun echec.' -ForegroundColor Green; ret
 $sansReponse = @($echecs | Where-Object { $_.Reseau })
 if ($sansReponse.Count -gt 0) {
     Write-Host ("`nLE SERVEUR N'A PAS REPONDU a {0} requete(s). Message(s) :" -f $sansReponse.Count) -ForegroundColor Red
-    $sansReponse | ForEach-Object { $_.Reseau.message } | Group-Object | ForEach-Object { Write-Host ('  {0} fois : {1}' -f $_.Count, $_.Name) }
+    $sansReponse | ForEach-Object { ('{0} {1}' -f $_.Reseau.code, $_.Reseau.message).Trim() } | Group-Object | ForEach-Object { Write-Host ('  {0} fois : {1}' -f $_.Count, $_.Name) }
     Write-Host '  Verifiez que le serveur tourne : Invoke-RestMethod http://localhost:4000/api/v1/sante' -ForegroundColor Yellow
 }
 
