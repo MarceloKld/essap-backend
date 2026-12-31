@@ -8,6 +8,7 @@ import { dateDuJour } from '../paiements/calculs-paiement.js';
 import { DettesService } from '../parcours/dettes.service.js';
 import { choisirAnnee, etatDuRecu, initiales, masquerMatricule, prochainesEcheances, statutPortail } from './calculs-portail.js';
 import { VerificationRecuService } from './verification-recu.service.js';
+import { ChargeService } from '../charge/charge.service.js';
 import { urlPhotoSignee } from '../medias/urls-medias.js';
 
 /** Le même message dans TOUS les cas d'échec : l'étudiant et le visiteur ne peuvent pas deviner pourquoi. */
@@ -29,12 +30,15 @@ export class PortailService {
     private readonly audit: AuditService,
     private readonly dettes: DettesService,
     private readonly verification: VerificationRecuService,
+    private readonly charge: ChargeService,
   ) {}
 
   // =====================================================================
   //  L'IDENTITÉ (portail public) : même contrôle et même verrouillage que la connexion étudiant
   // =====================================================================
   async identifier(matricule: string, dateNaissance: string, ctx: ContexteRequete): Promise<Identite> {
+    // Au plus 30 requêtes par minute pour un même matricule, d'où qu'elles viennent
+    this.charge.limiterMatricule(matricule);
     const etudiant = await this.prisma.etudiant.findFirst({
       where: { matricule, supprimeLe: null },
       select: {
@@ -78,6 +82,28 @@ export class PortailService {
   //  LA SITUATION FINANCIÈRE
   // =====================================================================
   async situation(identite: Identite, anneeDemandee?: number) {
+    // Mémoire courte AVEC VERSION : un nouveau paiement change la version, donc il est visible aussitôt. Les calculs identiques
+    // simultanés sont fusionnés, et le nombre de calculs en parallèle est borné par la file d'attente.
+    const version = await this.versionEtudiant(identite.etudiantId);
+    return this.charge.memoire.obtenir(`situation:${identite.etudiantId}:${anneeDemandee ?? 'defaut'}`, version, this.charge.ttlSituationMs, () =>
+      this.charge.derriereLaFile(() => this.calculerSituation(identite, anneeDemandee)),
+    );
+  }
+
+  /**
+   * La « version » des données d'un étudiant : la date du jour (les retards en dépendent), le nombre de ses paiements, la dernière
+   * modification de l'un d'eux, la dernière modification de sa fiche (photo). Une seule petite requête indexée.
+   */
+  private async versionEtudiant(etudiantId: string): Promise<string> {
+    const [r] = await this.prisma.$queryRaw<{ nb: number; dernier: Date | string | null; fiche: Date | string | null }[]>`
+      SELECT (SELECT count(*)::int FROM paiements WHERE etudiant_id = ${etudiantId}::uuid) AS nb,
+             (SELECT max(modifie_le) FROM paiements WHERE etudiant_id = ${etudiantId}::uuid) AS dernier,
+             (SELECT modifie_le FROM etudiants WHERE id = ${etudiantId}::uuid) AS fiche`;
+    const instant = (v: Date | string | null | undefined): number => (v ? new Date(v).getTime() : 0);
+    return `${jourTexte(dateDuJour())}|${r ? r.nb : 0}|${instant(r?.dernier)}|${instant(r?.fiche)}`;
+  }
+
+  private async calculerSituation(identite: Identite, anneeDemandee?: number) {
     const { etudiantId, institutId } = identite;
     const [etudiant, institut, inscriptions] = await Promise.all([
       this.prisma.etudiant.findFirst({ where: { id: etudiantId, institutId }, select: { matricule: true, nom: true, postnom: true, prenom: true, photoCle: true } }),
@@ -183,6 +209,11 @@ export class PortailService {
   //  LE REÇU NUMÉRIQUE : les données du reçu, que le front affiche (HTML/CSS) et que le navigateur imprime
   // =====================================================================
   async recu(identite: Identite, recuId: string) {
+    const version = await this.versionEtudiant(identite.etudiantId);
+    return this.charge.memoire.obtenir(`recu:${identite.etudiantId}:${recuId}`, version, this.charge.ttlSituationMs, () => this.calculerRecu(identite, recuId));
+  }
+
+  private async calculerRecu(identite: Identite, recuId: string) {
     const r = await this.prisma.recu.findFirst({
       where: { id: recuId, paiement: { etudiantId: identite.etudiantId, institutId: identite.institutId } }, // un étudiant ne lit QUE ses reçus
       select: {

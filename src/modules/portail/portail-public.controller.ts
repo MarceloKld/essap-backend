@@ -1,9 +1,10 @@
-import { Body, Controller, Get, Header, HttpCode, Param, ParseUUIDPipe, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpCode, Param, ParseUUIDPipe, Post, Query, Req, Res } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { contexteRequete } from '../../common/utils/contexte-requete.js';
+import { etagDe } from '../charge/etag.js';
 import { ConsultationPortailDto, IdentifiantsPortailDto, VerificationQueryDto } from './dto/portail.dto.js';
 import { PortailService } from './portail.service.js';
 
@@ -42,8 +43,10 @@ export class PortailPublicController {
   @Get('verification/:numero')
   @Header('Cache-Control', 'public, max-age=30')
   @Throttle({ defaut: { limit: 60, ttl: 60_000 } })
-  @ApiOperation({ summary: 'Vérifier l’authenticité d’un reçu avec son code signé (informations minimales)' })
-  verifier(@Param('numero') numero: string, @Query() q: VerificationQueryDto) {
-    return this.portail.verifier(numero, q.c);
+  @ApiOperation({ summary: 'Vérifier l’authenticité d’un reçu avec son code signé (informations minimales). ETag : 304 si rien n’a changé.' })
+  async verifier(@Param('numero') numero: string, @Query() q: VerificationQueryDto, @Res({ passthrough: true }) res: Response) {
+    const corps = await this.portail.verifier(numero, q.c);
+    res.setHeader('ETag', etagDe(JSON.stringify(corps))); // Express répond 304 sans corps si le navigateur présente le même ETag
+    return corps;
   }
 }

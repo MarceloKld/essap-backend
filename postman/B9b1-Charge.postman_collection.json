@@ -1,0 +1,3219 @@
+{
+  "info": {
+    "name": "ESSAP - Tests B9b-1 (memoire courte, ETag, limites)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "bearer": [
+      {
+        "value": "{{accessToken}}",
+        "type": "string",
+        "key": "token"
+      }
+    ],
+    "type": "bearer"
+  },
+  "event": [
+    {
+      "script": {
+        "exec": [
+          "// À coller dans : collection > Scripts > Pre-request",
+          "// Avant CHAQUE requête : rafraîchit le jeton d'accès s'il est expiré (ou proche de l'être).",
+          "var sansJeton = ['/auth/connexion', '/auth/connexion-etudiant', '/auth/rafraichir', '/auth/deconnexion', '/sante'];",
+          "var chemin = pm.request.url.getPath();",
+          "var ignorer = sansJeton.some(function (c) { return chemin.endsWith(c); }) || chemin.indexOf('/public/') !== -1;",
+          "var expire = Number(pm.environment.get('accessExpireAt') || 0);",
+          "",
+          "if (!ignorer && Date.now() > expire - 30000) {",
+          "  pm.sendRequest({ url: pm.environment.get('baseUrl') + '/api/v1/auth/rafraichir', method: 'POST' }, function (err, res) {",
+          "    if (!err && res.code === 200) {",
+          "      var j = res.json();",
+          "      pm.environment.set('accessToken', j.jetonAcces);",
+          "      pm.environment.set('accessExpireAt', String(Date.now() + j.expireDansSecondes * 1000));",
+          "    }",
+          "  });",
+          "}"
+        ],
+        "type": "text/javascript"
+      },
+      "listen": "prerequest"
+    },
+    {
+      "script": {
+        "exec": [
+          "// À coller dans : collection > Scripts > Post-response",
+          "// Après CHAQUE requête : si la réponse contient un jeton d'accès, on le range dans l'environnement.",
+          "if (pm.response.code === 200) {",
+          "  try {",
+          "    var j = pm.response.json();",
+          "    if (j && j.jetonAcces) {",
+          "      pm.environment.set('accessToken', j.jetonAcces);",
+          "      pm.environment.set('accessExpireAt', String(Date.now() + j.expireDansSecondes * 1000));",
+          "    }",
+          "  } catch (e) { /* la réponse n'est pas du JSON : on ignore */ }",
+          "}"
+        ],
+        "type": "text/javascript"
+      },
+      "listen": "test"
+    }
+  ],
+  "item": [
+    {
+      "name": "A. Preparation",
+      "item": [
+        {
+          "name": "01 - Connexion budget.demo",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var s = String(Date.now()).slice(-8);",
+                  "pm.environment.set('suffixe', s);",
+                  "pm.environment.set('telX', '+2439' + s);",
+                  "pm.environment.set('telY', '+2439' + String((Number(s) + 1) % 100000000).padStart(8, '0'));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('budgetToken', j.jetonAcces); pm.environment.set('budgetExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"identifiant\": \"budget.demo\",\r\n  \"motDePasse\": \"Essap@Dev2026\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "02 - Connexion sgac.demo",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('sgacToken', j.jetonAcces); pm.environment.set('sgacExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"identifiant\": \"sgac.demo\",\r\n  \"motDePasse\": \"Essap@Dev2026\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "03 - Question anti-robot (X)",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { var m = /(\\d+)\\s*\\+\\s*(\\d+)/.exec(j.question); pm.environment.set('captchaJeton', j.jeton); pm.environment.set('captchaReponse', String(Number(m[1]) + Number(m[2]))); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL/captcha",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL",
+                "captcha"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "04 - Demande dinscription de X",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "setTimeout(function () {}, 3000);"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"classeCode\": \"L1\",\r\n  \"adresse\": \"Gombe\",\r\n  \"postnom\": \"Postman\",\r\n  \"lieuNaissance\": \"Kinshasa\",\r\n  \"contactUrgenceNom\": \"Parent Test\",\r\n  \"dernierDiplome\": \"Diplome detat\",\r\n  \"contactUrgenceTelephone\": \"0899999999\",\r\n  \"sexe\": \"F\",\r\n  \"nationalite\": \"Congolaise\",\r\n  \"anneeObtention\": 2023,\r\n  \"captchaReponse\": \"{{captchaReponse}}\",\r\n  \"prenom\": \"B9b1\",\r\n  \"villePaysOrigine\": \"Kinshasa / RDC\",\r\n  \"etablissementOrigine\": \"Lycee Postman\",\r\n  \"captchaJeton\": \"{{captchaJeton}}\",\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"nom\": \"ChgX{{suffixe}}\",\r\n  \"telephone\": \"{{telX}}\",\r\n  \"etatCivil\": \"CELIBATAIRE\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "05 - Le SGAC retrouve la demande de X",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('sgacToken'));",
+                  "pm.environment.set('accessExpireAt', String(Date.now() + 600000));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('demandeId', j.donnees[0].id); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription?statut=EN_ATTENTE&q=ChgX{{suffixe}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription"
+              ],
+              "query": [
+                {
+                  "key": "statut",
+                  "value": "EN_ATTENTE"
+                },
+                {
+                  "key": "q",
+                  "value": "ChgX{{suffixe}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "06 - Le SGAC finalise X",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('matriculeX', j.etudiant.matricule); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription/{{demandeId}}/finaliser",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription",
+                "{{demandeId}}",
+                "finaliser"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"piecesFournies\": [\r\n    \"DIPLOME\",\r\n    \"IDENTITE\"\r\n  ],\r\n  \"faitA\": \"Kinshasa\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "07 - Question anti-robot (Y)",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { var m = /(\\d+)\\s*\\+\\s*(\\d+)/.exec(j.question); pm.environment.set('captchaJeton', j.jeton); pm.environment.set('captchaReponse', String(Number(m[1]) + Number(m[2]))); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL/captcha",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL",
+                "captcha"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "08 - Demande dinscription de Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "setTimeout(function () {}, 3000);"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/inscription/DEMO-LOCAL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "inscription",
+                "DEMO-LOCAL"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"classeCode\": \"L1\",\r\n  \"adresse\": \"Gombe\",\r\n  \"postnom\": \"Postman\",\r\n  \"lieuNaissance\": \"Kinshasa\",\r\n  \"contactUrgenceNom\": \"Parent Test\",\r\n  \"dernierDiplome\": \"Diplome detat\",\r\n  \"contactUrgenceTelephone\": \"0899999999\",\r\n  \"sexe\": \"F\",\r\n  \"nationalite\": \"Congolaise\",\r\n  \"anneeObtention\": 2023,\r\n  \"captchaReponse\": \"{{captchaReponse}}\",\r\n  \"prenom\": \"B9b1\",\r\n  \"villePaysOrigine\": \"Kinshasa / RDC\",\r\n  \"etablissementOrigine\": \"Lycee Postman\",\r\n  \"captchaJeton\": \"{{captchaJeton}}\",\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"nom\": \"ChgY{{suffixe}}\",\r\n  \"telephone\": \"{{telY}}\",\r\n  \"etatCivil\": \"CELIBATAIRE\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "09 - Le SGAC retrouve la demande de Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('sgacToken'));",
+                  "pm.environment.set('accessExpireAt', String(Date.now() + 600000));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('demandeId', j.donnees[0].id); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription?statut=EN_ATTENTE&q=ChgY{{suffixe}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription"
+              ],
+              "query": [
+                {
+                  "key": "statut",
+                  "value": "EN_ATTENTE"
+                },
+                {
+                  "key": "q",
+                  "value": "ChgY{{suffixe}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "10 - Le SGAC finalise Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('matriculeY', j.etudiant.matricule); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/demandes-inscription/{{demandeId}}/finaliser",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "demandes-inscription",
+                "{{demandeId}}",
+                "finaliser"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"piecesFournies\": [\r\n    \"DIPLOME\",\r\n    \"IDENTITE\"\r\n  ],\r\n  \"faitA\": \"Kinshasa\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "11 - Guichet : identifiants des frais",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('budgetToken'));",
+                  "pm.environment.set('accessExpireAt', String(Date.now() + 600000));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { var f = j.frais; pm.environment.set('fraisInscId', f.filter(function (x) { return x.categorie === 'INSCRIPTION'; })[0].fraisId); pm.environment.set('fraisMinervalId', f.filter(function (x) { return x.categorie === 'MINERVAL'; })[0].fraisId); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/paiements/guichet?matricule={{matriculeX}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements",
+                "guichet"
+              ],
+              "query": [
+                {
+                  "key": "matricule",
+                  "value": "{{matriculeX}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "12 - X : inscription 50 USD",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "cx1-{{suffixe}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/paiements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"devise\": \"USD\",\r\n  \"mode\": \"ESPECES\",\r\n  \"matricule\": \"{{matriculeX}}\",\r\n  \"fraisId\": \"{{fraisInscId}}\",\r\n  \"montant\": 50\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "13 - X : minerval 100 USD",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "cx2-{{suffixe}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/paiements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"devise\": \"USD\",\r\n  \"mode\": \"ESPECES\",\r\n  \"matricule\": \"{{matriculeX}}\",\r\n  \"fraisId\": \"{{fraisMinervalId}}\",\r\n  \"montant\": 100\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "14 - Y : inscription 50 USD",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "cy1-{{suffixe}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/paiements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"devise\": \"USD\",\r\n  \"mode\": \"ESPECES\",\r\n  \"matricule\": \"{{matriculeY}}\",\r\n  \"fraisId\": \"{{fraisInscId}}\",\r\n  \"montant\": 50\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "B. Memoire et invalidation",
+      "item": [
+        {
+          "name": "15 - Situation de X : premier calcul",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Minerval paye : 100', function () { var f = function (c) { return j.frais.filter(function (x) { return x.categorie === c; })[0]; }; pm.expect(f('MINERVAL').paye).to.eql('100.00'); });",
+                  "if (j) { pm.environment.set('genere1', j.genereLe); var p = j.paiements.filter(function (x) { return x.montant === '100.00'; })[0]; pm.environment.set('recuXId', p.recu.id); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"matricule\": \"{{matriculeX}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "16 - MEME demande : servie depuis la memoire (meme date de calcul)",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('La date de calcul na pas bouge : aucun recalcul', function () { pm.expect(j.genereLe).to.eql(pm.environment.get('genere1')); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"matricule\": \"{{matriculeX}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "17 - Situation de Y : SES donnees, jamais celles de X",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Y est Y, avec sa seule inscription payee', function () { var f = function (c) { return j.frais.filter(function (x) { return x.categorie === c; })[0]; }; pm.expect(j.etudiant.matricule).to.eql(pm.environment.get('matriculeY')); pm.expect(f('INSCRIPTION').paye).to.eql('50.00'); pm.expect(f('MINERVAL').paye).to.eql('0.00'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "18 - Le Budget enregistre 50 USD de plus de minerval pour X",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('budgetToken'));",
+                  "pm.environment.set('accessExpireAt', String(Date.now() + 600000));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "cx3-{{suffixe}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/paiements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"devise\": \"USD\",\r\n  \"mode\": \"ESPECES\",\r\n  \"matricule\": \"{{matriculeX}}\",\r\n  \"fraisId\": \"{{fraisMinervalId}}\",\r\n  \"montant\": 50\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "19 - Situation de X : le nouveau paiement est visible AUSSITOT (150), la valeur dhier nest pas resservie",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Minerval paye : 150, et un nouveau calcul a eu lieu', function () { var f = function (c) { return j.frais.filter(function (x) { return x.categorie === c; })[0]; }; pm.expect(f('MINERVAL').paye).to.eql('150.00'); pm.expect(f('MINERVAL').reste).to.eql('150.00'); pm.expect(j.genereLe).to.not.eql(pm.environment.get('genere1')); pm.expect(j.paiements.length).to.eql(3); });",
+                  "if (j) { pm.environment.set('genere2', j.genereLe); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"matricule\": \"{{matriculeX}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "20 - Encore : de nouveau servie depuis la memoire",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Meme date de calcul que la precedente', function () { pm.expect(j.genereLe).to.eql(pm.environment.get('genere2')); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"matricule\": \"{{matriculeX}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "C. ETag et espace connecte",
+      "item": [
+        {
+          "name": "21 - Connexion de X",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('etudiantToken', j.jetonAcces); pm.environment.set('etudiantExpire', String(Date.now() + j.expireDansSecondes * 1000)); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/connexion-etudiant",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion-etudiant"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"matricule\": \"{{matriculeX}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "22 - X envoie sa photo (obligatoire)",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('etudiantToken'));",
+                  "pm.environment.set('accessExpireAt', String(Date.now() + 600000));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/etudiant/profil/photo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "etudiant",
+                "profil",
+                "photo"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "type": "file",
+                  "key": "fichier",
+                  "src": "fichiers-test/photo-test.png"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "23 - Mes finances : 200 avec un ETag, copie a REVALIDER a chaque fois",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('ETag present, private et no-cache (et non plus no-store)', function () { var cc = pm.response.headers.get('Cache-Control'); pm.expect(cc).to.include('private'); pm.expect(cc).to.include('no-cache'); pm.expect(cc).to.not.include('no-store'); pm.expect(pm.response.headers.get('ETag')).to.match(/^W\\/./); });",
+                  "pm.environment.set('etag1', pm.response.headers.get('ETag'));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/etudiant/finances",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "etudiant",
+                "finances"
+              ]
+            }
+          }
+        },
+        {
+          "name": "24 - Avec le MEME ETag : 304, sans corps",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 304', function () { pm.response.to.have.status(304); });",
+                  "pm.test('Aucun corps', function () { pm.expect(pm.response.text()).to.eql(''); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "If-None-Match",
+                "value": "{{etag1}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/etudiant/finances",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "etudiant",
+                "finances"
+              ]
+            }
+          }
+        },
+        {
+          "name": "25 - Le Budget enregistre encore 50 USD pour X",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('budgetToken'));",
+                  "pm.environment.set('accessExpireAt', String(Date.now() + 600000));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 201', function () { pm.response.to.have.status(201); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "cx4-{{suffixe}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/paiements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"devise\": \"USD\",\r\n  \"mode\": \"ESPECES\",\r\n  \"matricule\": \"{{matriculeX}}\",\r\n  \"fraisId\": \"{{fraisMinervalId}}\",\r\n  \"montant\": 50\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "26 - Avec LANCIEN ETag : 200, les nouvelles donnees et un nouvel ETag",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "pm.environment.set('accessToken', pm.environment.get('etudiantToken'));",
+                  "pm.environment.set('accessExpireAt', String(Date.now() + 600000));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "prerequest"
+            },
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Minerval paye : 200, ETag different', function () { var f = function (c) { return j.frais.filter(function (x) { return x.categorie === c; })[0]; }; pm.expect(f('MINERVAL').paye).to.eql('200.00'); pm.expect(pm.response.headers.get('ETag')).to.not.eql(pm.environment.get('etag1')); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "If-None-Match",
+                "value": "{{etag1}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/etudiant/finances",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "etudiant",
+                "finances"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "D. Verification publique",
+      "item": [
+        {
+          "name": "27 - Le recu numerique de X (pour obtenir son code)",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "if (j) { pm.environment.set('recuXNumero', j.numero); pm.environment.set('codeX', j.verification.code); }"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/recus/{{recuXId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "recus",
+                "{{recuXId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"matricule\": \"{{matriculeX}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "28 - Verification : mise en memoire de 30 s et ETag",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Cache-Control public et ETag', function () { pm.expect(pm.response.headers.get('Cache-Control')).to.include('public'); pm.expect(pm.response.headers.get('ETag')).to.match(/^W\\/./); });",
+                  "pm.environment.set('etagV', pm.response.headers.get('ETag'));"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/verification/{{recuXNumero}}?c={{codeX}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "verification",
+                "{{recuXNumero}}"
+              ],
+              "query": [
+                {
+                  "key": "c",
+                  "value": "{{codeX}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "29 - Meme ETag : 304 sans corps",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Statut HTTP 304', function () { pm.response.to.have.status(304); });",
+                  "pm.test('Aucun corps', function () { pm.expect(pm.response.text()).to.eql(''); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "If-None-Match",
+                "value": "{{etagV}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/verification/{{recuXNumero}}?c={{codeX}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "verification",
+                "{{recuXNumero}}"
+              ],
+              "query": [
+                {
+                  "key": "c",
+                  "value": "{{codeX}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "E. Limites",
+      "item": [
+        {
+          "name": "30 - Rafale 1 sur 35 : mauvaise date pour Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Refusee (401) ou limitee (429), jamais acceptee', function () { pm.expect([401, 429]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "31 - Rafale 2 sur 35 : mauvaise date pour Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Refusee (401) ou limitee (429), jamais acceptee', function () { pm.expect([401, 429]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "32 - Rafale 3 sur 35 : mauvaise date pour Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Refusee (401) ou limitee (429), jamais acceptee', function () { pm.expect([401, 429]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "33 - Rafale 4 sur 35 : mauvaise date pour Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Refusee (401) ou limitee (429), jamais acceptee', function () { pm.expect([401, 429]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "34 - Rafale 5 sur 35 : mauvaise date pour Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Refusee (401) ou limitee (429), jamais acceptee', function () { pm.expect([401, 429]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "35 - Rafale 6 sur 35 : mauvaise date pour Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Refusee (401) ou limitee (429), jamais acceptee', function () { pm.expect([401, 429]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "36 - Rafale 7 sur 35 : mauvaise date pour Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Refusee (401) ou limitee (429), jamais acceptee', function () { pm.expect([401, 429]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "37 - Rafale 8 sur 35 : mauvaise date pour Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Refusee (401) ou limitee (429), jamais acceptee', function () { pm.expect([401, 429]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "38 - Rafale 9 sur 35 : mauvaise date pour Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Refusee (401) ou limitee (429), jamais acceptee', function () { pm.expect([401, 429]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "39 - Rafale 10 sur 35 : mauvaise date pour Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Refusee (401) ou limitee (429), jamais acceptee', function () { pm.expect([401, 429]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "40 - Rafale 11 sur 35 : mauvaise date pour Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Refusee (401) ou limitee (429), jamais acceptee', function () { pm.expect([401, 429]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "41 - Rafale 12 sur 35 : mauvaise date pour Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Refusee (401) ou limitee (429), jamais acceptee', function () { pm.expect([401, 429]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "42 - Rafale 13 sur 35 : mauvaise date pour Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Refusee (401) ou limitee (429), jamais acceptee', function () { pm.expect([401, 429]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "43 - Rafale 14 sur 35 : mauvaise date pour Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Refusee (401) ou limitee (429), jamais acceptee', function () { pm.expect([401, 429]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "44 - Rafale 15 sur 35 : mauvaise date pour Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Refusee (401) ou limitee (429), jamais acceptee', function () { pm.expect([401, 429]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "45 - Rafale 16 sur 35 : mauvaise date pour Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Refusee (401) ou limitee (429), jamais acceptee', function () { pm.expect([401, 429]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "46 - Rafale 17 sur 35 : mauvaise date pour Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Refusee (401) ou limitee (429), jamais acceptee', function () { pm.expect([401, 429]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "47 - Rafale 18 sur 35 : mauvaise date pour Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Refusee (401) ou limitee (429), jamais acceptee', function () { pm.expect([401, 429]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "48 - Rafale 19 sur 35 : mauvaise date pour Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Refusee (401) ou limitee (429), jamais acceptee', function () { pm.expect([401, 429]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "49 - Rafale 20 sur 35 : mauvaise date pour Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Refusee (401) ou limitee (429), jamais acceptee', function () { pm.expect([401, 429]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "50 - Rafale 21 sur 35 : mauvaise date pour Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Refusee (401) ou limitee (429), jamais acceptee', function () { pm.expect([401, 429]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "51 - Rafale 22 sur 35 : mauvaise date pour Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Refusee (401) ou limitee (429), jamais acceptee', function () { pm.expect([401, 429]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "52 - Rafale 23 sur 35 : mauvaise date pour Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Refusee (401) ou limitee (429), jamais acceptee', function () { pm.expect([401, 429]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "53 - Rafale 24 sur 35 : mauvaise date pour Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Refusee (401) ou limitee (429), jamais acceptee', function () { pm.expect([401, 429]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "54 - Rafale 25 sur 35 : mauvaise date pour Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Refusee (401) ou limitee (429), jamais acceptee', function () { pm.expect([401, 429]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "55 - Rafale 26 sur 35 : mauvaise date pour Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Refusee (401) ou limitee (429), jamais acceptee', function () { pm.expect([401, 429]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "56 - Rafale 27 sur 35 : mauvaise date pour Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Refusee (401) ou limitee (429), jamais acceptee', function () { pm.expect([401, 429]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "57 - Rafale 28 sur 35 : mauvaise date pour Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Refusee (401) ou limitee (429), jamais acceptee', function () { pm.expect([401, 429]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "58 - Rafale 29 sur 35 : mauvaise date pour Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Refusee (401) ou limitee (429), jamais acceptee', function () { pm.expect([401, 429]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "59 - Rafale 30 sur 35 : mauvaise date pour Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Refusee (401) ou limitee (429), jamais acceptee', function () { pm.expect([401, 429]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "60 - Rafale 31 sur 35 : mauvaise date pour Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Refusee (401) ou limitee (429), jamais acceptee', function () { pm.expect([401, 429]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "61 - Rafale 32 sur 35 : mauvaise date pour Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Refusee (401) ou limitee (429), jamais acceptee', function () { pm.expect([401, 429]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "62 - Rafale 33 sur 35 : mauvaise date pour Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Refusee (401) ou limitee (429), jamais acceptee', function () { pm.expect([401, 429]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "63 - Rafale 34 sur 35 : mauvaise date pour Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Refusee (401) ou limitee (429), jamais acceptee', function () { pm.expect([401, 429]).to.include(pm.response.code); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "64 - Rafale 35 sur 35 : mauvaise date pour Y",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "var j = null; try { j = pm.response.json(); } catch (e) { }",
+                  "pm.test('Refusee (401) ou limitee (429), jamais acceptee', function () { pm.expect([401, 429]).to.include(pm.response.code); });",
+                  "pm.test('La derniere est LIMITEE : message francais, Retry-After et delai', function () { pm.expect(pm.response.code).to.eql(429); pm.expect(j.message).to.include('Réessayez dans quelques instants'); pm.expect(j.statusCode).to.eql(429); pm.expect(Number(pm.response.headers.get('Retry-After'))).to.be.at.least(1); pm.expect(j.reessayerDansSecondes).to.be.a('number'); });"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/portail/situation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "portail",
+                "situation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"dateNaissance\": \"2001-01-01\",\r\n  \"matricule\": \"{{matriculeY}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

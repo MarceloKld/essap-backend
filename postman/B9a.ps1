@@ -201,7 +201,7 @@ $lot += Req 'H. Espace connecte' (Titre 'Letudiant envoie sa photo de profil') P
 $lot += Req 'H. Espace connecte' (Titre 'AVEC la photo : mes finances, les memes chiffres que le portail public') GET '/api/v1/etudiant/finances' `
     -Tests @(
         (T-Statut 200),
-        (T-Verif 'Pas de mise en memoire, minerval a 150, ma photo et le logo' ($trouver + " pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'); var m = f('MINERVAL'); pm.expect(m.paye).to.eql('150.00'); pm.expect(m.reste).to.eql('150.00'); pm.expect(j.etudiant.matricule).to.eql(pm.environment.get('matriculeX')); pm.expect(j.etudiant.photoManquante).to.eql(false); pm.expect(j.etudiant.photoUrl).to.include('/s--'); pm.expect(j.etudiant.photoMiniatureUrl).to.be.a('string'); pm.expect(j.institut).to.have.property('logoUrl');"))
+        (T-Verif 'Pas de mise en memoire, minerval a 150, ma photo et le logo' ($trouver + " pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-cache'); var m = f('MINERVAL'); pm.expect(m.paye).to.eql('150.00'); pm.expect(m.reste).to.eql('150.00'); pm.expect(j.etudiant.matricule).to.eql(pm.environment.get('matriculeX')); pm.expect(j.etudiant.photoManquante).to.eql(false); pm.expect(j.etudiant.photoUrl).to.include('/s--'); pm.expect(j.etudiant.photoMiniatureUrl).to.be.a('string'); pm.expect(j.institut).to.have.property('logoUrl');"))
     )
 $lot += Req 'H. Espace connecte' (Titre 'Mes finances pour une annee choisie') GET '/api/v1/etudiant/finances?anneeId={{anneeXId}}' `
     -Tests @( (T-Statut 200), (T-Verif 'La bonne annee' "pm.expect(String(j.annee.anneeId)).to.eql(pm.environment.get('anneeXId'));") )

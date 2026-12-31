@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { GardeDebit } from './modules/charge/garde-debit.js';
+import { ChargeModule } from './modules/charge/charge.module.js';
 import { LoggerModule } from 'nestjs-pino';
 import { schemaEnv } from './config/validation-env.js';
 import { PrismaModule } from './prisma/prisma.module.js';
@@ -70,6 +72,7 @@ import { UtilisateursModule } from './modules/utilisateurs/utilisateurs.module.j
     CorrectionsModule,
     AuditIntegriteModule,
     PortailModule,
+    ChargeModule,
     DemandesInscriptionModule,
     EspaceEtudiantModule,
     EtudiantsModule,
@@ -77,7 +80,7 @@ import { UtilisateursModule } from './modules/utilisateurs/utilisateurs.module.j
   ],
   providers: [
     // L'ORDRE COMPTE : 1) débit  2) qui es-tu ?  3) as-tu le droit ?
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: GardeDebit },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],
