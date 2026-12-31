@@ -4,14 +4,14 @@
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
+    "type": "bearer",
     "bearer": [
       {
         "value": "{{accessToken}}",
         "type": "string",
         "key": "token"
       }
-    ],
-    "type": "bearer"
+    ]
   },
   "event": [
     {
@@ -93,8 +93,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -111,7 +111,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"motDePasse\": \"Essap@Dev2026\",\r\n  \"identifiant\": \"budget.demo\"\r\n}",
+              "raw": "{\r\n  \"identifiant\": \"budget.demo\",\r\n  \"motDePasse\": \"Essap@Dev2026\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -142,8 +142,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -160,7 +160,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"motDePasse\": \"Essap@Dev2026\",\r\n  \"identifiant\": \"sgac.demo\"\r\n}",
+              "raw": "{\r\n  \"identifiant\": \"sgac.demo\",\r\n  \"motDePasse\": \"Essap@Dev2026\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -191,8 +191,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -209,7 +209,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"motDePasse\": \"Essap@Dev2026\",\r\n  \"identifiant\": \"superadmin\"\r\n}",
+              "raw": "{\r\n  \"identifiant\": \"superadmin\",\r\n  \"motDePasse\": \"Essap@Dev2026\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -251,8 +251,8 @@
               ],
               "query": [
                 {
-                  "key": "q",
-                  "value": "DEMO-LOCAL"
+                  "value": "DEMO-LOCAL",
+                  "key": "q"
                 }
               ]
             }
@@ -322,8 +322,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -341,7 +341,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"nationalite\": \"Congolaise\",\r\n  \"prenom\": \"B9a\",\r\n  \"nom\": \"PortX{{suffixe}}\",\r\n  \"captchaJeton\": \"{{captchaJeton}}\",\r\n  \"telephone\": \"{{telX}}\",\r\n  \"lieuNaissance\": \"Kinshasa\",\r\n  \"anneeObtention\": 2023,\r\n  \"contactUrgenceTelephone\": \"0899999999\",\r\n  \"villePaysOrigine\": \"Kinshasa / RDC\",\r\n  \"contactUrgenceNom\": \"Parent Test\",\r\n  \"adresse\": \"Gombe\",\r\n  \"sexe\": \"F\",\r\n  \"etatCivil\": \"CELIBATAIRE\",\r\n  \"etablissementOrigine\": \"Lycee Postman\",\r\n  \"captchaReponse\": \"{{captchaReponse}}\",\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"dernierDiplome\": \"Diplome detat\",\r\n  \"classeCode\": \"L1\",\r\n  \"postnom\": \"Postman\"\r\n}",
+              "raw": "{\r\n  \"classeCode\": \"L1\",\r\n  \"captchaReponse\": \"{{captchaReponse}}\",\r\n  \"villePaysOrigine\": \"Kinshasa / RDC\",\r\n  \"nationalite\": \"Congolaise\",\r\n  \"contactUrgenceTelephone\": \"0899999999\",\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"dernierDiplome\": \"Diplome detat\",\r\n  \"etatCivil\": \"CELIBATAIRE\",\r\n  \"lieuNaissance\": \"Kinshasa\",\r\n  \"nom\": \"PortX{{suffixe}}\",\r\n  \"captchaJeton\": \"{{captchaJeton}}\",\r\n  \"postnom\": \"Postman\",\r\n  \"etablissementOrigine\": \"Lycee Postman\",\r\n  \"prenom\": \"B9a\",\r\n  \"sexe\": \"F\",\r\n  \"contactUrgenceNom\": \"Parent Test\",\r\n  \"telephone\": \"{{telX}}\",\r\n  \"adresse\": \"Gombe\",\r\n  \"anneeObtention\": 2023\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -393,12 +393,12 @@
               ],
               "query": [
                 {
-                  "key": "statut",
-                  "value": "EN_ATTENTE"
+                  "value": "EN_ATTENTE",
+                  "key": "statut"
                 },
                 {
-                  "key": "q",
-                  "value": "PortX{{suffixe}}"
+                  "value": "PortX{{suffixe}}",
+                  "key": "q"
                 }
               ]
             }
@@ -423,8 +423,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -442,7 +442,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"faitA\": \"Kinshasa\",\r\n  \"piecesFournies\": [\r\n    \"DIPLOME\",\r\n    \"IDENTITE\"\r\n  ]\r\n}",
+              "raw": "{\r\n  \"piecesFournies\": [\r\n    \"DIPLOME\",\r\n    \"IDENTITE\"\r\n  ],\r\n  \"faitA\": \"Kinshasa\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -515,8 +515,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -534,7 +534,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"nationalite\": \"Congolaise\",\r\n  \"prenom\": \"B9a\",\r\n  \"nom\": \"PortY{{suffixe}}\",\r\n  \"captchaJeton\": \"{{captchaJeton}}\",\r\n  \"telephone\": \"{{telY}}\",\r\n  \"lieuNaissance\": \"Kinshasa\",\r\n  \"anneeObtention\": 2023,\r\n  \"contactUrgenceTelephone\": \"0899999999\",\r\n  \"villePaysOrigine\": \"Kinshasa / RDC\",\r\n  \"contactUrgenceNom\": \"Parent Test\",\r\n  \"adresse\": \"Gombe\",\r\n  \"sexe\": \"F\",\r\n  \"etatCivil\": \"CELIBATAIRE\",\r\n  \"etablissementOrigine\": \"Lycee Postman\",\r\n  \"captchaReponse\": \"{{captchaReponse}}\",\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"dernierDiplome\": \"Diplome detat\",\r\n  \"classeCode\": \"L1\",\r\n  \"postnom\": \"Postman\"\r\n}",
+              "raw": "{\r\n  \"classeCode\": \"L1\",\r\n  \"captchaReponse\": \"{{captchaReponse}}\",\r\n  \"villePaysOrigine\": \"Kinshasa / RDC\",\r\n  \"nationalite\": \"Congolaise\",\r\n  \"contactUrgenceTelephone\": \"0899999999\",\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"dernierDiplome\": \"Diplome detat\",\r\n  \"etatCivil\": \"CELIBATAIRE\",\r\n  \"lieuNaissance\": \"Kinshasa\",\r\n  \"nom\": \"PortY{{suffixe}}\",\r\n  \"captchaJeton\": \"{{captchaJeton}}\",\r\n  \"postnom\": \"Postman\",\r\n  \"etablissementOrigine\": \"Lycee Postman\",\r\n  \"prenom\": \"B9a\",\r\n  \"sexe\": \"F\",\r\n  \"contactUrgenceNom\": \"Parent Test\",\r\n  \"telephone\": \"{{telY}}\",\r\n  \"adresse\": \"Gombe\",\r\n  \"anneeObtention\": 2023\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -586,12 +586,12 @@
               ],
               "query": [
                 {
-                  "key": "statut",
-                  "value": "EN_ATTENTE"
+                  "value": "EN_ATTENTE",
+                  "key": "statut"
                 },
                 {
-                  "key": "q",
-                  "value": "PortY{{suffixe}}"
+                  "value": "PortY{{suffixe}}",
+                  "key": "q"
                 }
               ]
             }
@@ -616,8 +616,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -635,7 +635,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"faitA\": \"Kinshasa\",\r\n  \"piecesFournies\": [\r\n    \"DIPLOME\",\r\n    \"IDENTITE\"\r\n  ]\r\n}",
+              "raw": "{\r\n  \"piecesFournies\": [\r\n    \"DIPLOME\",\r\n    \"IDENTITE\"\r\n  ],\r\n  \"faitA\": \"Kinshasa\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -685,8 +685,8 @@
               ],
               "query": [
                 {
-                  "key": "matricule",
-                  "value": "{{matriculeX}}"
+                  "value": "{{matriculeX}}",
+                  "key": "matricule"
                 }
               ]
             }
@@ -710,12 +710,12 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               },
               {
-                "key": "Idempotency-Key",
-                "value": "px1-{{suffixe}}"
+                "value": "px1-{{suffixe}}",
+                "key": "Idempotency-Key"
               }
             ],
             "url": {
@@ -731,7 +731,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"montant\": 50,\r\n  \"fraisId\": \"{{fraisInscId}}\",\r\n  \"devise\": \"USD\",\r\n  \"matricule\": \"{{matriculeX}}\",\r\n  \"mode\": \"ESPECES\"\r\n}",
+              "raw": "{\r\n  \"matricule\": \"{{matriculeX}}\",\r\n  \"devise\": \"USD\",\r\n  \"montant\": 50,\r\n  \"fraisId\": \"{{fraisInscId}}\",\r\n  \"mode\": \"ESPECES\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -759,12 +759,12 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               },
               {
-                "key": "Idempotency-Key",
-                "value": "px2-{{suffixe}}"
+                "value": "px2-{{suffixe}}",
+                "key": "Idempotency-Key"
               }
             ],
             "url": {
@@ -780,7 +780,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"montant\": 100,\r\n  \"fraisId\": \"{{fraisMinervalId}}\",\r\n  \"devise\": \"USD\",\r\n  \"matricule\": \"{{matriculeX}}\",\r\n  \"mode\": \"ESPECES\"\r\n}",
+              "raw": "{\r\n  \"matricule\": \"{{matriculeX}}\",\r\n  \"devise\": \"USD\",\r\n  \"montant\": 100,\r\n  \"fraisId\": \"{{fraisMinervalId}}\",\r\n  \"mode\": \"ESPECES\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -829,8 +829,8 @@
               ],
               "query": [
                 {
-                  "key": "limite",
-                  "value": "50"
+                  "value": "50",
+                  "key": "limite"
                 }
               ]
             }
@@ -867,8 +867,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -917,8 +917,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -936,7 +936,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"anneeId\": \"{{anneeXId}}\",\r\n  \"matricule\": \"{{matriculeX}}\"\r\n}",
+              "raw": "{\r\n  \"matricule\": \"{{matriculeX}}\",\r\n  \"anneeId\": \"{{anneeXId}}\",\r\n  \"dateNaissance\": \"2005-04-20\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -975,8 +975,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -994,7 +994,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"anneeId\": \"{{anneeInconnue}}\",\r\n  \"matricule\": \"{{matriculeX}}\"\r\n}",
+              "raw": "{\r\n  \"matricule\": \"{{matriculeX}}\",\r\n  \"anneeId\": \"{{anneeInconnue}}\",\r\n  \"dateNaissance\": \"2005-04-20\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1034,8 +1034,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -1089,8 +1089,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -1139,8 +1139,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -1188,8 +1188,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -1237,8 +1237,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -1286,8 +1286,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -1305,7 +1305,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"dateNaissance\": \"2005-04-20\",\r\n  \"matricule\": \"{{matriculeX}}\",\r\n  \"admin\": true\r\n}",
+              "raw": "{\r\n  \"admin\": true,\r\n  \"matricule\": \"{{matriculeX}}\",\r\n  \"dateNaissance\": \"2005-04-20\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1335,8 +1335,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -1389,8 +1389,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -1438,8 +1438,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -1487,8 +1487,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -1536,8 +1536,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -1585,8 +1585,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -1635,8 +1635,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -1684,8 +1684,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -1732,8 +1732,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -1790,8 +1790,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -1840,8 +1840,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -1890,8 +1890,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -1940,8 +1940,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -2011,8 +2011,8 @@
               ],
               "query": [
                 {
-                  "key": "c",
-                  "value": "{{codeAncien}}"
+                  "value": "{{codeAncien}}",
+                  "key": "c"
                 }
               ]
             },
@@ -2053,8 +2053,8 @@
               ],
               "query": [
                 {
-                  "key": "c",
-                  "value": "AAAAAAAAAAAAAAAA"
+                  "value": "AAAAAAAAAAAAAAAA",
+                  "key": "c"
                 }
               ]
             },
@@ -2095,8 +2095,8 @@
               ],
               "query": [
                 {
-                  "key": "c",
-                  "value": "{{codeAncien}}"
+                  "value": "{{codeAncien}}",
+                  "key": "c"
                 }
               ]
             },
@@ -2137,8 +2137,8 @@
               ],
               "query": [
                 {
-                  "key": "c",
-                  "value": "{{codeAncien}}"
+                  "value": "{{codeAncien}}",
+                  "key": "c"
                 }
               ]
             },
@@ -2213,8 +2213,8 @@
               ],
               "query": [
                 {
-                  "key": "c",
-                  "value": "court"
+                  "value": "court",
+                  "key": "c"
                 }
               ]
             },
@@ -2257,12 +2257,12 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               },
               {
-                "key": "X-Institut-Id",
-                "value": "{{institutDemoId}}"
+                "value": "{{institutDemoId}}",
+                "key": "X-Institut-Id"
               }
             ],
             "url": {
@@ -2308,8 +2308,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -2358,8 +2358,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -2422,8 +2422,8 @@
               ],
               "query": [
                 {
-                  "key": "c",
-                  "value": "{{codeAncien}}"
+                  "value": "{{codeAncien}}",
+                  "key": "c"
                 }
               ]
             },
@@ -2452,8 +2452,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -2516,8 +2516,8 @@
               ],
               "query": [
                 {
-                  "key": "c",
-                  "value": "{{codeNouveau}}"
+                  "value": "{{codeNouveau}}",
+                  "key": "c"
                 }
               ]
             },
@@ -2550,8 +2550,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -2689,9 +2689,9 @@
               "mode": "formdata",
               "formdata": [
                 {
-                  "src": "fichiers-test/photo-test.png",
                   "type": "file",
-                  "key": "fichier"
+                  "key": "fichier",
+                  "src": "fichiers-test/photo-test.png"
                 }
               ]
             }
@@ -2706,7 +2706,7 @@
                 "exec": [
                   "var j = null; try { j = pm.response.json(); } catch (e) { }",
                   "pm.test('Statut HTTP 200', function () { pm.response.to.have.status(200); });",
-                  "pm.test('Pas de mise en memoire, minerval a 150, ma photo et le logo', function () { var f = function (c) { return j.frais.filter(function (x) { return x.categorie === c; })[0]; }; pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'); var m = f('MINERVAL'); pm.expect(m.paye).to.eql('150.00'); pm.expect(m.reste).to.eql('150.00'); pm.expect(j.etudiant.matricule).to.eql(pm.environment.get('matriculeX')); pm.expect(j.etudiant.photoManquante).to.eql(false); pm.expect(j.etudiant.photoUrl).to.include('/s--'); pm.expect(j.etudiant.photoMiniatureUrl).to.be.a('string'); pm.expect(j.institut).to.have.property('logoUrl'); });"
+                  "pm.test('Pas de mise en memoire, minerval a 150, ma photo et le logo', function () { var f = function (c) { return j.frais.filter(function (x) { return x.categorie === c; })[0]; }; pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-cache'); var m = f('MINERVAL'); pm.expect(m.paye).to.eql('150.00'); pm.expect(m.reste).to.eql('150.00'); pm.expect(j.etudiant.matricule).to.eql(pm.environment.get('matriculeX')); pm.expect(j.etudiant.photoManquante).to.eql(false); pm.expect(j.etudiant.photoUrl).to.include('/s--'); pm.expect(j.etudiant.photoMiniatureUrl).to.be.a('string'); pm.expect(j.institut).to.have.property('logoUrl'); });"
                 ],
                 "type": "text/javascript"
               }
@@ -2760,8 +2760,8 @@
               ],
               "query": [
                 {
-                  "key": "anneeId",
-                  "value": "{{anneeXId}}"
+                  "value": "{{anneeXId}}",
+                  "key": "anneeId"
                 }
               ]
             }
@@ -2797,8 +2797,8 @@
               ],
               "query": [
                 {
-                  "key": "anneeId",
-                  "value": "999999"
+                  "value": "999999",
+                  "key": "anneeId"
                 }
               ]
             }
@@ -2965,8 +2965,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -3015,8 +3015,8 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
             "url": {
@@ -3079,8 +3079,8 @@
               ],
               "query": [
                 {
-                  "key": "c",
-                  "value": "{{codeNouveau}}"
+                  "value": "{{codeNouveau}}",
+                  "key": "c"
                 }
               ]
             },
