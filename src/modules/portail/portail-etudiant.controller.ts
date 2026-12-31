@@ -8,6 +8,7 @@ import { etagDe } from '../charge/etag.js';
 import { AnneeQueryDto } from './dto/portail.dto.js';
 import { PhotoObligatoireService } from './photo-obligatoire.service.js';
 import { PortailService, type Identite } from './portail.service.js';
+import { Protegee } from '../charge/protegee.decorator.js';
 
 /**
  * ESPACE ÉTUDIANT CONNECTÉ : les mêmes données que le portail public, avec le jeton de la connexion étudiant ET une photo de profil.
@@ -16,6 +17,7 @@ import { PortailService, type Identite } from './portail.service.js';
 @ApiTags('Espace étudiant - finances')
 @ApiBearerAuth()
 @Roles('ETUDIANT')
+@Protegee()
 @Controller('etudiant')
 export class PortailEtudiantController {
   constructor(

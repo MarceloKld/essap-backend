@@ -14,6 +14,8 @@ export interface StatsCache { entrees: number; enCours: number; lectures: number
 export class CacheTtl {
   private readonly entrees = new Map<string, Entree>();
   private readonly enCours = new Map<string, Promise<unknown>>();
+  /** Niveau LIMITÉ : on sert aussi une valeur périmée de moins de X millisecondes au lieu de la recalculer. */
+  toleranceMs = 0;
   private lectures = 0;
   private reussites = 0;
   private readonly maintenant: () => number;
@@ -25,7 +27,7 @@ export class CacheTtl {
   async obtenir<T>(cle: string, version: string, ttlMs: number, fabrique: () => Promise<T>): Promise<T> {
     this.lectures += 1;
     const e = this.entrees.get(cle);
-    if (e && e.version === version && e.expireLe > this.maintenant()) {
+    if (e && ((e.version === version && e.expireLe > this.maintenant()) || (this.toleranceMs > 0 && e.expireLe + this.toleranceMs > this.maintenant()))) {
       this.reussites += 1;
       return e.valeur as T;
     }

@@ -18,6 +18,11 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     super({
       adapter: new PrismaPg({
         connectionString: config.getOrThrow<string>('DATABASE_URL'),
+        // Un pool BORNÉ : 10 connexions au plus, 5 s d'attente pour en obtenir une, 15 s au plus par requête (une requête qui s'éternise est interrompue)
+        max: 10,
+        connectionTimeoutMillis: 5000,
+        idleTimeoutMillis: 30_000,
+        statement_timeout: 15_000,
       }),
     });
   }

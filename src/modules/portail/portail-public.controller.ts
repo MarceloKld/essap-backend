@@ -7,12 +7,14 @@ import { contexteRequete } from '../../common/utils/contexte-requete.js';
 import { etagDe } from '../charge/etag.js';
 import { ConsultationPortailDto, IdentifiantsPortailDto, VerificationQueryDto } from './dto/portail.dto.js';
 import { PortailService } from './portail.service.js';
+import { Protegee } from '../charge/protegee.decorator.js';
 
 /**
  * PORTAIL PUBLIC : aucune connexion. Les identifiants voyagent dans le CORPS de la requête (jamais dans l'adresse, qui se retrouve
  * dans les journaux). Réponses jamais mises en mémoire côté navigateur : ce sont des données personnelles.
  */
 @ApiTags('Portail étudiant public')
+@Protegee()
 @Controller('public')
 export class PortailPublicController {
   constructor(private readonly portail: PortailService) {}
